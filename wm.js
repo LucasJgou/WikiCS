@@ -148,7 +148,7 @@ dialog.credits::backdrop{background:rgba(0,0,0,.65)}
   }
 
   function cardEl(c, qty) {
-    const d = h("div", "wc" + (c.rarity === "secrete" ? " secret" : "")); d.style.setProperty("--rc", RAR[c.rarity][1]);
+    const d = h("div", "wc" + (c.rarity === "secrete" ? " secret" : c.rarity === "legendaire" ? " legend" : "")); d.style.setProperty("--rc", RAR[c.rarity][1]);
     const art = h("div", "art");
     if (c.path || c.url) { const i = h("img"); i.src = c.url || root + "/storage/v1/object/public/cards/" + c.path; i.alt = ""; i.loading = "lazy"; art.append(i); }
     else art.append(h("span", "emo", c.emoji || CAT_EMO[c.category] || "❔"));
