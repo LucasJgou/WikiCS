@@ -19,6 +19,8 @@
   .pack{margin:.5rem auto;height:260px}
   .slot{width:min(240px,100%);margin:.5rem auto}
   .slot .flip{min-height:340px}
+  .acts.center button{min-width:min(100%,240px)}
+  @media (max-width:560px){.pack{width:min(220px,70vw);height:auto;aspect-ratio:5/7}.slot{width:min(260px,100%)}}
   .count{text-align:center;font-weight:600;color:#c3cec9;min-height:1.4em;margin:.5rem 0 0}
   .center{justify-content:center}
   .big .wc{animation:pulse 1.2s ease-in-out infinite}
@@ -70,6 +72,7 @@ async function refresh() {
 
 // Une carte à la fois, de la moins rare à la plus rare : la meilleure arrive en dernier
 function showCard() {
+  WM.sound.stop();
   const c = hand[idx], last = idx === hand.length - 1;
   const f = h("div", "flip" + (["epique", "legendaire", "secrete"].includes(c.rarity) ? " big" : ""));
   const front = h("div", "front"); front.append(WM.cardEl(c));
@@ -77,7 +80,8 @@ function showCard() {
   seen[c.id] = 1;
   f.append(h("div", "back", "?"), front);
   $("slot").textContent = ""; $("slot").append(f);
-  $("count").textContent = c.rarity === "secrete" ? "✨ Carte secrète ! ✨" : (idx + 1) + " / " + hand.length;
+  $("count").textContent = c.rarity === "secrete" ? "✨ Carte secrète ! ✨" : c.rarity === "legendaire" ? "⭐ Carte légendaire ! ⭐ (" + (idx + 1) + " / " + hand.length + ")" : (idx + 1) + " / " + hand.length;
+  WM.sound.play(c.rarity, SUSPENSE[c.rarity]);   // musique : seulement pour les cartes légendaires et secrètes
   $("next").hidden = last; $("again").hidden = !last;
   $("next").disabled = true;
   setTimeout(() => {
@@ -88,6 +92,7 @@ function showCard() {
 }
 
 $("pack").onclick = async () => {
+  WM.sound.unlock();   // le son doit être débloqué pendant le clic
   if (busy) return; busy = true; $("msg").textContent = "";
   try {
     before = await WM.owned(); seen = {};
@@ -108,6 +113,7 @@ $("pack").onclick = async () => {
 $("next").onclick = () => { if (idx < hand.length - 1) { idx++; showCard(); } };
 $("slot").onclick = () => { if (!$("next").hidden && !$("next").disabled) $("next").click(); };
 $("again").onclick = () => {
+  WM.sound.stop();
   $("slot").hidden = true; $("slot").textContent = ""; $("count").textContent = "";
   $("again").hidden = true; $("pack").hidden = false; $("bal").hidden = false; $("pack").focus();
 };
