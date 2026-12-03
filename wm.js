@@ -36,6 +36,7 @@ h1{font-size:1.9rem;font-weight:800;margin:.8rem 0 .25rem}
 .box h2{margin:0;font-size:1.1rem}
 label{display:grid;gap:.3rem;font-weight:600}
 input,select,textarea{width:100%;min-height:48px;padding:.75rem;border-radius:12px;border:2px solid var(--line);font:600 1rem var(--font);background:#fff;color:var(--ink)}
+[hidden]{display:none!important}
 button{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:48px;font:800 1rem var(--font);border:0;border-radius:12px;padding:.7rem 1.2rem;cursor:pointer;background:var(--signal);color:var(--ink);touch-action:manipulation;transition:transform .12s,filter .12s}
 button:hover:not(:disabled){filter:brightness(1.08)}
 button:active:not(:disabled){transform:scale(.97)}
@@ -223,7 +224,7 @@ h1{font-size:1.6rem}
   }
 
   function cardEl(c, qty) {
-    const d = h("div", "wc" + (c.rarity === "secrete" ? " secret" : "")); d.style.setProperty("--rc", RAR[c.rarity][1]);
+    const d = h("div", "wc" + (c.rarity === "secrete" ? " secret" : c.rarity === "legendaire" ? " legend" : "")); d.style.setProperty("--rc", RAR[c.rarity][1]);
     const art = h("div", "art");
     if (c.path || c.url) { const i = h("img"); i.src = c.url || root + "/storage/v1/object/public/cards/" + c.path; i.alt = ""; i.loading = "lazy"; art.append(i); }
     else art.append(h("span", "emo", c.emoji || CAT_EMO[c.category] || "❔"));
