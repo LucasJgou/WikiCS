@@ -15,12 +15,18 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script src="config.js"></script>
 <script src="wm.js"></script>
+<script src="fx.js"></script>
 <style>
   .pack{margin:.5rem auto;height:260px}
+  .pack[hidden]{display:none}
   .slot{width:min(240px,100%);margin:.5rem auto}
   .slot .flip{min-height:340px}
   .acts.center button{min-width:min(100%,240px)}
   @media (max-width:560px){.pack{width:min(220px,70vw);height:auto;aspect-ratio:5/7}.slot{width:min(260px,100%)}}
+  .count,.acts{position:relative;z-index:50}
+  .count.legend{color:#ffe08a;font-weight:800;text-shadow:0 0 12px rgba(255,200,60,.7)}
+  #recap{margin-top:1.5rem;position:relative;z-index:50}
+  #recap h2{text-align:center;font-size:1.1rem}
   .count{text-align:center;font-weight:600;color:#c3cec9;min-height:1.4em;margin:.5rem 0 0}
   .center{justify-content:center}
   .big .wc{animation:pulse 1.2s ease-in-out infinite}
@@ -45,13 +51,16 @@
       <button id="next" type="button" hidden>Suivant</button>
       <button id="again" type="button" hidden>Ouvrir un autre booster</button>
     </div>
+    <div id="recap" hidden></div>
     <p class="msg" id="msg" role="status" aria-live="polite" style="text-align:center"></p>
   </section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id), { h, ORDER } = WM;
 let busy = false, hand = [], idx = 0, before = {}, seen = {};
-const SUSPENSE = { secrete: 2200, commune: 250, peu_commune: 350, rare: 600, epique: 900, legendaire: 1300 };
+const SUSPENSE = { secrete: 2200, commune: 250, peu_commune: 350, rare: 700, epique: 1100, legendaire: 1900 };
+const FX = typeof WMFX !== "undefined" ? WMFX : null;   // effets visuels (fx.js) : la page marche aussi sans
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Vérifie la connexion, affiche les jetons et active (ou non) le booster
 async function refresh() {
@@ -73,7 +82,9 @@ async function refresh() {
 // Une carte à la fois, de la moins rare à la plus rare : la meilleure arrive en dernier
 function showCard() {
   WM.sound.stop();
-  const c = hand[idx], last = idx === hand.length - 1;
+  if (FX) FX.clear();
+  const c = hand[idx], last = idx === hand.length - 1, top = c.rarity === "legendaire" || c.rarity === "secrete";
+  const walk = !!FX && !FX.reduced() && (top || c.rarity === "epique");   // grande entrée en scène
   const f = h("div", "flip" + (["epique", "legendaire", "secrete"].includes(c.rarity) ? " big" : ""));
   const front = h("div", "front"); front.append(WM.cardEl(c));
   if (!before[c.id] && !seen[c.id]) front.append(h("i", "new", "Nouvelle"));
@@ -81,14 +92,40 @@ function showCard() {
   f.append(h("div", "back", "?"), front);
   $("slot").textContent = ""; $("slot").append(f);
   $("count").textContent = c.rarity === "secrete" ? "✨ Carte secrète ! ✨" : c.rarity === "legendaire" ? "⭐ Carte légendaire ! ⭐ (" + (idx + 1) + " / " + hand.length + ")" : (idx + 1) + " / " + hand.length;
-  WM.sound.play(c.rarity, SUSPENSE[c.rarity]);   // musique : seulement pour les cartes légendaires et secrètes
-  $("next").hidden = last; $("again").hidden = !last;
+  $("count").classList.toggle("legend", top);
+  $("next").hidden = last; $("again").hidden = true;
   $("next").disabled = true;
-  setTimeout(() => {
+  const flip = (quiet) => {
     f.classList.add("on");
-    setTimeout(() => { $("next").disabled = false; if (!last) $("next").focus(); }, 500);
-  }, SUSPENSE[c.rarity] || 300);
-  if (last) $("again").focus();
+    if (FX) FX.reveal(f, c.rarity, WM.RAR[c.rarity][1], quiet);
+    setTimeout(() => {
+      $("next").disabled = false;
+      if (!last) return $("next").focus();
+      $("again").hidden = false; $("again").focus(); showRecap();
+    }, !quiet && top ? 1300 : 500);
+  };
+  if (walk) {
+    $("count").style.visibility = "hidden";   // ne pas dévoiler la rareté avant la fin de l'entrée en scène
+    const ms = FX.walkoutTime(c.rarity);
+    WM.sound.play(c.rarity, ms);   // musique : seulement pour les cartes légendaires et secrètes
+    FX.walkout({
+      rarity: c.rarity, color: WM.RAR[c.rarity][1], label: WM.RAR[c.rarity][0], category: WM.CATS[c.category] || "Carte",
+      card: WM.cardEl(c), art: WM.cardEl(c).querySelector(".art"), name: c.name,
+      onSkip: () => { WM.sound.stop(); WM.sound.play(c.rarity, 60); }
+    }).then(() => { $("count").style.visibility = ""; flip(true); });
+  } else {
+    $("count").style.visibility = "";
+    WM.sound.play(c.rarity, SUSPENSE[c.rarity]);
+    if (FX) FX.suspense(f, c.rarity);
+    setTimeout(() => flip(false), SUSPENSE[c.rarity] || 300);
+  }
+}
+
+// Récapitulatif du booster, une fois la dernière carte dévoilée
+function showRecap() {
+  const box = $("recap"), grid = h("div", "grid");
+  hand.slice().reverse().forEach((c) => grid.append(WM.cardEl(c)));
+  box.textContent = ""; box.append(h("h2", "", "Ton booster"), grid); box.hidden = false;
 }
 
 $("pack").onclick = async () => {
@@ -96,16 +133,21 @@ $("pack").onclick = async () => {
   if (busy) return; busy = true; $("msg").textContent = "";
   try {
     before = await WM.owned(); seen = {};
-    $("pack").classList.add("shake");
-    const [got] = await Promise.all([WM.open(), new Promise((r) => setTimeout(r, 900))]);
+    if (FX) FX.packCharge($("pack"), "#f0b429"); else $("pack").classList.add("shake");
+    const [got] = await Promise.all([WM.open(), wait(FX ? 1500 : 900)]);
     hand = got.slice().sort((a, b) => ORDER.indexOf(b.rarity) - ORDER.indexOf(a.rarity));
     idx = 0;
+    if (FX) {   // la lumière qui sort du paquet annonce la meilleure carte
+      const best = hand[hand.length - 1].rarity;
+      FX.packTear($("pack"), WM.RAR[best][1], best === "legendaire" || best === "secrete");
+      await wait(600);
+    }
     $("intro").hidden = true; $("pack").hidden = true; $("bal").hidden = true; $("slot").hidden = false;
     showCard();
   } catch (e) {
     $("msg").textContent = /jetons/.test(e.message) ? "Pas assez de jetons : gagne-en en jouant à CSguessr." : "Erreur : " + e.message;
   }
-  $("pack").classList.remove("shake");
+  $("pack").classList.remove("shake"); if (FX) FX.packReset($("pack"));
   busy = false;
   refresh();
 };
@@ -114,6 +156,9 @@ $("next").onclick = () => { if (idx < hand.length - 1) { idx++; showCard(); } };
 $("slot").onclick = () => { if (!$("next").hidden && !$("next").disabled) $("next").click(); };
 $("again").onclick = () => {
   WM.sound.stop();
+  if (FX) FX.clear();
+  $("count").classList.remove("legend");
+  $("recap").hidden = true; $("recap").textContent = "";
   $("slot").hidden = true; $("slot").textContent = ""; $("count").textContent = "";
   $("again").hidden = true; $("pack").hidden = false; $("bal").hidden = false; $("pack").focus();
 };
