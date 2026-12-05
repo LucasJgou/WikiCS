@@ -21,7 +21,7 @@ insert into public.quests (id, sort, icon, title, description, reward, target) v
  ('lynx',5,'🦅','Œil de lynx','Plus de 24 000 points sur une partie solo ou compétitive',60,1),
  ('champion',6,'👑','Champion','Finir 1er du classement compétitif d’une semaine',80,1),
  ('allrar',7,'💎','Collectionneur','Posséder une carte de chacune des 6 raretés',100,6),
- ('full_commune',8,'🪨','Toutes les Communes','Posséder toutes les cartes Communes',200,1),
+ ('full_commune',8,'🪨','500 Communes','Posséder 500 cartes Communes différentes',200,500),
  ('full_peu_commune',9,'🍀','Toutes les Peu communes','Posséder toutes les cartes Peu communes',200,1),
  ('full_rare',10,'🔷','Toutes les Rares','Posséder toutes les cartes Rares',200,1),
  ('full_epique',11,'🔮','Toutes les Épiques','Posséder toutes les cartes Épiques',200,1),
@@ -84,9 +84,12 @@ returns table (quest_id text, progress integer, target integer) language sql sta
   select q.id, least(coalesce(v.progress, 0), q.target)::integer, q.target
   from public.quests q join v on v.quest_id = q.id
   union all
-  select q.id, count(*) filter (where o.has)::integer, greatest(count(o.id), 1)::integer
+  -- Communes : palier fixe (le catalogue est trop grand pour tout exiger) ; autres raretés : catalogue complet
+  select q.id,
+         case when q.id = 'full_commune' then least(count(*) filter (where o.has), q.target) else count(*) filter (where o.has) end::integer,
+         case when q.id = 'full_commune' then q.target else greatest(count(o.id), 1) end::integer
   from public.quests q left join owned o on q.id = 'full_' || o.rarity
-  where q.id like 'full\_%' group by q.id
+  where q.id like 'full\_%' group by q.id, q.target
 $$;
 
 create or replace function public.quest_status()
