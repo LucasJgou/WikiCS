@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quêtes – WikiCS</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="config.js"></script>
+<script src="wm.js"></script>
+<style>
+  .icons{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.5rem}
+  .icons button{font-size:1.8rem;min-width:3.6rem;min-height:3.6rem;padding:.3rem;background:rgba(255,255,255,.08)}
+  .icons button:disabled{filter:grayscale(1);opacity:.35}
+  .icons button[aria-pressed="true"]{outline:3px solid var(--signal)}
+  .quest{display:grid;grid-template-columns:3rem minmax(0,1fr) auto;gap:.75rem;align-items:center;padding:.8rem;border-radius:12px;background:rgba(255,255,255,.07);margin-bottom:.5rem}
+  .quest .ico{font-size:2rem;text-align:center}
+  .quest p{margin:0;font-size:.9rem;color:#c3cec9}
+  .quest progress{width:100%;accent-color:var(--signal)}
+</style>
+</head>
+<body>
+<main>
+  <div id="top"></div>
+  <h1>Quêtes et icônes</h1>
+  <div id="auth"></div>
+  <p class="msg" id="msg" role="status" aria-live="polite"></p>
+  <div id="content" hidden>
+    <h2>Mes icônes</h2>
+    <p class="lead">Clique sur une icône obtenue pour l’afficher à côté de ton pseudo. Clique à nouveau pour la retirer.</p>
+    <div class="icons" id="icons"></div>
+    <h2>Quêtes</h2>
+    <div id="list"></div>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id), { h } = WM;
+let busy = false;
+const rpc = (name, body) => WM.json("/rest/v1/rpc/" + name, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+const why = (e) => { const m = /"message":"([^"]+)/.exec(e.message); return m ? m[1] : e.message; };
+
+async function act(fn) {
+  if (busy) return; busy = true; $("msg").textContent = "";
+  try { await fn(); } catch (e) { $("msg").textContent = "Refusé : " + why(e); }
+  busy = false; await init();
+}
+
+function draw(quests) {
+  $("icons").textContent = ""; $("list").textContent = "";
+  quests.forEach((q) => {
+    const b = h("button", "", q.icon); b.type = "button"; b.disabled = !q.claimed;
+    b.title = q.title; b.ariaLabel = q.title + (q.claimed ? "" : " (verrouillée)"); b.setAttribute("aria-pressed", String(q.equipped));
+    b.onclick = () => act(() => rpc("equip_icon", { p_quest: q.equipped ? null : q.id }));
+    $("icons").append(b);
+
+    const row = h("div", "quest"), mid = h("div"), bar = h("progress");
+    bar.max = q.target; bar.value = q.progress;
+    mid.append(h("strong", "", q.title), h("p", "", q.description + " · " + q.reward + " jetons"), bar, h("p", "", q.progress + " / " + q.target));
+    let end;
+    if (q.claimed) end = h("span", "", "✓ Obtenue");
+    else { end = h("button", "", "Réclamer"); end.type = "button"; end.disabled = !q.done; end.onclick = () => act(() => rpc("claim_quest", { p_quest: q.id })); }
+    row.append(h("span", "ico", q.icon), mid, end);
+    $("list").append(row);
+  });
+}
+
+async function init() {
+  const p = await WM.header($("top"));
+  $("auth").textContent = ""; $("content").hidden = !p;
+  if (!p) { if (!WM.user()) $("auth").append(WM.authBox(init)); return; }
+  try { draw(await rpc("quest_status")); } catch (e) { $("msg").textContent = "Quêtes indisponibles : " + why(e); }
+}
+init();
+</script>
+</body>
+</html>

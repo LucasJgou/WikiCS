@@ -59,7 +59,7 @@ function left(end) {
 function lot(a) {
   const box = h("div", "lot"); box.dataset.id = a.id;
   box.append(WM.cardEl(a.card));
-  box.append(h("p", "", "Vendeur : " + (a.is_bot ? "Bot du marché" : a.is_mine ? "toi" : a.seller)));
+  const sp = h("p", "", "Vendeur : "); sp.append(h("span", "who", a.is_bot ? "Bot du marché" : a.seller)); box.append(sp);
   box.append(h("p", a.i_lead ? "lead-me" : "", a.current_bid === null ? "Départ : " + a.start_price + " jetons" : "Enchère : " + a.current_bid + " jetons (" + (a.i_lead ? "tu mènes" : a.bidder) + ")"));
   if (a.status !== "active") {
     box.append(h("p", "", a.status === "unsold" ? "Invendue : carte rendue." : a.i_lead ? "Remportée !" : "Vendue."));
