@@ -13,7 +13,22 @@
   .lot form{display:flex;gap:.4rem}
   .lot input{min-width:0;flex:1}
   .lead-me{color:#7fe0ae;font-weight:700}
-  #sell{display:grid;gap:.6rem;max-width:420px;margin:0 0 1.5rem}
+  #sell{display:grid;gap:.6rem;max-width:720px;margin:0 0 1.5rem}
+  #sell>label:not(.check){max-width:420px}
+  #pickBox{border:0;padding:0;margin:0;min-width:0}
+  #pickBox legend{padding:0;margin-bottom:.4rem;font-weight:700}
+  #pick{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fill,minmax(min(45%,140px),1fr));max-height:430px;overflow-y:auto;padding:6px}
+  #pick p{grid-column:1/-1;margin:0}
+  #pick label{position:relative;display:block;cursor:pointer;border-radius:16px}
+  #pick input{position:absolute;opacity:0;width:1px;height:1px}
+  #pick .wc{border-width:3px;padding:.4rem .4rem .55rem}
+  #pick .wc h3{font-size:.85rem;overflow-wrap:anywhere}
+  #pick .wc p{display:none}
+  #pick .wc .meta{flex-wrap:wrap;font-size:.72rem}
+  #pick .wc .qty{top:.55rem;right:.55rem}
+  #pick input:checked+.wc{outline:4px solid var(--signal);outline-offset:2px}
+  #pick input:checked+.wc::after{content:"✓ Choisie";align-self:center;margin-top:auto;background:var(--ink);color:var(--signal);border-radius:99px;padding:.1rem .6rem;font-size:.75rem;font-weight:800}
+  #pick input:focus-visible+.wc{outline:3px dashed var(--signal);outline-offset:2px}
   #sell .check{display:flex;gap:.5rem;align-items:center}
   #sell .check input{width:auto}
 </style>
@@ -28,7 +43,7 @@
   <section id="sellBox" hidden>
     <h2>Vendre un doublon</h2>
     <form id="sell" class="box">
-      <label>Carte<select id="card" required></select></label>
+      <fieldset id="pickBox"><legend>Clique sur le doublon à vendre</legend><div id="pick"></div></fieldset>
       <label>Prix de départ (jetons)<input id="start" type="number" min="1" max="1000000" value="10" required></label>
       <label>Pas d’enchère minimum<input id="step" type="number" min="1" max="100000" value="2" required></label>
       <label>Durée (heures, de 1 à 72)<input id="hours" type="number" min="1" max="72" value="24" required></label>
@@ -99,15 +114,24 @@ async function load() {
   } catch (e) { say("Marché indisponible : " + why(e)); }
 }
 
+const chosen = () => { const i = $("pick").querySelector("input:checked"); return i ? i.value : ""; };
+
 async function loadSellable() {
   if (!me) return;
-  const [own, cards] = [await WM.owned(), await WM.loadCards()], sel = $("card"), before = sel.value;
-  sel.textContent = "";
-  cards.filter((c) => own[c.id] >= 2).forEach((c) => sel.append(new Option(c.name + " (" + WM.RAR[c.rarity][0] + ", " + (own[c.id] - 1) + " en trop)", c.id)));
-  if (!sel.length) sel.append(new Option("Aucun doublon disponible", ""));
-  if ([...sel.options].some((o) => o.value === before)) sel.value = before;
-  $("send").disabled = !sel.value;
+  const [own, cards] = [await WM.owned(), await WM.loadCards()], box = $("pick"), before = chosen(), scroll = box.scrollTop;
+  box.textContent = "";
+  // Les cartes secrètes ne se vendent pas
+  cards.filter((c) => own[c.id] >= 2 && c.rarity !== "secrete").forEach((c) => {
+    const l = h("label"), i = h("input"), card = WM.cardEl(c, own[c.id]);
+    i.type = "radio"; i.name = "card"; i.value = c.id; i.checked = String(c.id) === before; i.ariaLabel = c.name + ", " + WM.RAR[c.rarity][0] + ", " + (own[c.id] - 1) + " en trop";
+    l.append(i, card); box.append(l);
+  });
+  if (!box.children.length) box.append(h("p", "lead", "Aucun doublon disponible."));
+  box.scrollTop = scroll;
+  $("send").disabled = !chosen();
 }
+
+$("pick").onchange = () => { $("send").disabled = !chosen(); };
 
 async function refresh() {
   me = await WM.header($("top"));
@@ -126,7 +150,9 @@ async function act(button, fn, ok) {
 
 $("sell").onsubmit = (e) => {
   e.preventDefault();
-  act($("send"), () => rpc("create_auction", { p_card: $("card").value, p_start: Number($("start").value), p_increment: Number($("step").value), p_hours: Number($("hours").value), p_anti_snipe: $("snipe").checked }), "Carte mise aux enchères.");
+  const card = chosen();
+  if (!card) return say("Choisis d’abord une carte.");
+  act($("send"), () => rpc("create_auction", { p_card: card, p_start: Number($("start").value), p_increment: Number($("step").value), p_hours: Number($("hours").value), p_anti_snipe: $("snipe").checked }), "Carte mise aux enchères.");
 };
 
 setInterval(() => {
