@@ -346,7 +346,7 @@ h1{font-size:1.6rem}
     el.className = "top"; el.textContent = "";
     const nav = h("nav"); nav.setAttribute("aria-label", "Navigation principale");
     const here = location.pathname.split("/").pop() || "index.html";
-    [["index.html", "Booster"], ["collection.html", "Collection"], ["creer.html", "Proposer une carte"], ["https://lucasjgou.github.io/CSguessr/", "CSguessr"]]
+    [["index.html", "Booster"], ["collection.html", "Collection"], ["marche.html", "Marché"], ["creer.html", "Proposer une carte"], ["https://lucasjgou.github.io/CSguessr/", "CSguessr"]]
       .forEach(([u, t]) => { const a = h("a", "", t); a.href = u; if (u === here) a.setAttribute("aria-current", "page"); nav.append(a); });
     const cb = h("button", "linkbtn", "Crédits"); cb.type = "button"; cb.onclick = openCredits; nav.append(cb);
     el.append(nav);

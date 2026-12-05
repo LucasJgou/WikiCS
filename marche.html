@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Salle des marchés – WikiCS</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="config.js"></script>
+<script src="wm.js"></script>
+<style>
+  .lot{display:flex;flex-direction:column;gap:.4rem;min-width:0}
+  .lot p{margin:0;font-size:.9rem}
+  .lot form{display:flex;gap:.4rem}
+  .lot input{min-width:0;flex:1}
+  .lead-me{color:#7fe0ae;font-weight:700}
+  #sell{display:grid;gap:.6rem;max-width:420px;margin:0 0 1.5rem}
+  #sell .check{display:flex;gap:.5rem;align-items:center}
+  #sell .check input{width:auto}
+</style>
+</head>
+<body>
+<main>
+  <div id="top"></div>
+  <h1>Salle des marchés</h1>
+  <p class="lead">Enchéris sur les cartes du bot et des autres joueurs. Les jetons misés sont réservés, puis rendus si quelqu’un surenchérit.</p>
+  <div id="auth"></div>
+  <p class="msg" id="msg" role="status" aria-live="polite"></p>
+  <section id="sellBox" hidden>
+    <h2>Vendre un doublon</h2>
+    <form id="sell" class="box">
+      <label>Carte<select id="card" required></select></label>
+      <label>Prix de départ (jetons)<input id="start" type="number" min="1" max="1000000" value="10" required></label>
+      <label>Pas d’enchère minimum<input id="step" type="number" min="1" max="100000" value="2" required></label>
+      <label>Durée (heures, de 1 à 72)<input id="hours" type="number" min="1" max="72" value="24" required></label>
+      <label class="check"><input id="snipe" type="checkbox" checked> Anti-sniping (+30 s en fin d’enchère)</label>
+      <p id="fee"></p>
+      <button type="submit" id="send">Mettre aux enchères</button>
+    </form>
+  </section>
+  <h2>Enchères en cours</h2>
+  <div class="grid" id="open"></div>
+  <h2 id="doneTitle" hidden>Mes enchères terminées (7 jours)</h2>
+  <div class="grid" id="done"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id), { h } = WM;
+let data = [], offset = 0, me = null, busy = false, lastSettle = 0;
+const rpc = (name, body) => WM.json("/rest/v1/rpc/" + name, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+const why = (e) => { const m = /"message":"([^"]+)/.exec(e.message); return m ? m[1] : e.message; };
+const say = (text, good) => { $("msg").style.color = good ? "#7fe0ae" : "#ff8f86"; $("msg").textContent = text; };
+
+function left(end) {
+  let s = Math.max(0, Math.floor((Date.parse(end) - Date.now() - offset) / 1000));
+  if (!s) return "Clôture en cours…";
+  const d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return "Fin dans " + (d ? d + " j " + hh + " h" : hh ? hh + " h " + m + " min" : m + " min " + (s % 60) + " s");
+}
+
+function lot(a) {
+  const box = h("div", "lot"); box.dataset.id = a.id;
+  box.append(WM.cardEl(a.card));
+  box.append(h("p", "", "Vendeur : " + (a.is_bot ? "Bot du marché" : a.is_mine ? "toi" : a.seller)));
+  box.append(h("p", a.i_lead ? "lead-me" : "", a.current_bid === null ? "Départ : " + a.start_price + " jetons" : "Enchère : " + a.current_bid + " jetons (" + (a.i_lead ? "tu mènes" : a.bidder) + ")"));
+  if (a.status !== "active") {
+    box.append(h("p", "", a.status === "unsold" ? "Invendue : carte rendue." : a.i_lead ? "Remportée !" : "Vendue."));
+    return box;
+  }
+  const time = h("p", "time", left(a.ends_at)); time.dataset.end = a.ends_at;
+  box.append(h("p", "", "Pas minimum : " + a.min_increment + (a.anti_snipe ? " · anti-sniping" : "")), time);
+  if (me && !a.is_mine) {
+    const f = h("form"), i = h("input"), b = h("button", "", "Enchérir");
+    i.type = "number"; i.min = a.min_next; i.max = 1000000; i.required = true; i.value = a.min_next; i.ariaLabel = "Ta mise pour " + a.card.name; b.type = "submit";
+    f.append(i, b);
+    f.onsubmit = (e) => { e.preventDefault(); act(b, () => rpc("place_bid", { p_auction: a.id, p_amount: Number(i.value) }), "Mise enregistrée."); };
+    box.append(f);
+  }
+  return box;
+}
+
+function draw() {
+  // Ne pas effacer une mise en cours de saisie
+  const typing = document.activeElement && document.activeElement.closest(".lot");
+  const keep = typing ? { id: typing.dataset.id, value: document.activeElement.value } : null;
+  const open = data.filter((a) => a.status === "active"), done = data.filter((a) => a.status !== "active");
+  $("open").textContent = ""; $("done").textContent = "";
+  open.forEach((a) => $("open").append(lot(a)));
+  done.forEach((a) => $("done").append(lot(a)));
+  if (!open.length) $("open").append(h("p", "lead", "Aucune enchère pour le moment."));
+  $("doneTitle").hidden = !done.length;
+  if (keep) { const i = $("open").querySelector('[data-id="' + keep.id + '"] input'); if (i) { i.value = keep.value; i.focus(); } }
+}
+
+async function load() {
+  try {
+    const r = await rpc("list_auctions");
+    offset = Date.parse(r.now) - Date.now(); data = r.auctions;
+    $("fee").textContent = "Taxe prélevée sur la vente : " + r.fee_pct + " %.";
+    draw();
+  } catch (e) { say("Marché indisponible : " + why(e)); }
+}
+
+async function loadSellable() {
+  if (!me) return;
+  const [own, cards] = [await WM.owned(), await WM.loadCards()], sel = $("card"), before = sel.value;
+  sel.textContent = "";
+  cards.filter((c) => own[c.id] >= 2).forEach((c) => sel.append(new Option(c.name + " (" + WM.RAR[c.rarity][0] + ", " + (own[c.id] - 1) + " en trop)", c.id)));
+  if (!sel.length) sel.append(new Option("Aucun doublon disponible", ""));
+  if ([...sel.options].some((o) => o.value === before)) sel.value = before;
+  $("send").disabled = !sel.value;
+}
+
+async function refresh() {
+  me = await WM.header($("top"));
+  $("sellBox").hidden = !me;
+  await loadSellable();
+  await load();
+}
+
+async function act(button, fn, ok) {
+  if (busy) return; busy = true; button.disabled = true; say("");
+  try { await fn(); say(ok, true); } catch (e) { say("Refusé : " + why(e)); }
+  busy = false; button.disabled = false;
+  document.activeElement.blur();
+  await refresh();
+}
+
+$("sell").onsubmit = (e) => {
+  e.preventDefault();
+  act($("send"), () => rpc("create_auction", { p_card: $("card").value, p_start: Number($("start").value), p_increment: Number($("step").value), p_hours: Number($("hours").value), p_anti_snipe: $("snipe").checked }), "Carte mise aux enchères.");
+};
+
+setInterval(() => {
+  let due = false;
+  document.querySelectorAll(".time").forEach((p) => { p.textContent = left(p.dataset.end); if (Date.parse(p.dataset.end) <= Date.now() + offset) due = true; });
+  // Clôture immédiate sans attendre la tâche planifiée (sans effet si déjà faite)
+  if (due && me && Date.now() - lastSettle > 5000) { lastSettle = Date.now(); rpc("settle_auctions").then(refresh).catch(() => {}); }
+}, 1000);
+setInterval(() => { if (!document.hidden && !busy) load(); }, 5000);
+
+(async () => { await refresh(); if (!me && !WM.user()) $("auth").append(WM.authBox(async () => { $("auth").textContent = ""; await refresh(); })); })();
+</script>
+</body>
+</html>
