@@ -57,6 +57,7 @@
 </main>
 <script>
 const $ = (id) => document.getElementById(id), { h, ORDER } = WM;
+let free = 0;   // boosters offerts par la récompense journalière
 let busy = false, hand = [], idx = 0, before = {}, seen = {};
 const SUSPENSE = { secrete: 2200, commune: 250, peu_commune: 350, rare: 700, epique: 1100, legendaire: 1900 };
 const FX = typeof WMFX !== "undefined" ? WMFX : null;   // effets visuels (fx.js) : la page marche aussi sans
@@ -64,6 +65,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Vérifie la connexion, affiche les jetons et active (ou non) le booster
 async function refresh() {
+  // Réclame la récompense du jour (sans effet si déjà reçue) ; ignorée si le script SQL est absent
+  if (WM.user()) {
+    try {
+      const d = await WM.json("/rest/v1/rpc/claim_daily_reward", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      free = d.boosters || 0;
+    } catch { free = 0; }
+  } else free = 0;
   const p = await WM.header($("top"));
   $("auth").textContent = "";
   $("stage").hidden = !p;
@@ -73,8 +81,10 @@ async function refresh() {
     return;
   }
   const cards = await WM.loadCards();
-  $("pack").disabled = p.tokens < WM.COST || !cards.length;
+  $("pack").disabled = (!free && p.tokens < WM.COST) || !cards.length;
+  $("pack").querySelector("small").textContent = free ? "Booster offert · " + free + " en réserve" : "Booster · " + WM.COST + " jetons";
   $("bal").textContent = !cards.length ? "Aucune carte n’a encore été validée. Reviens bientôt !"
+    : free ? "Booster offert ! Tu as " + p.tokens + " jetons."
     : p.tokens < WM.COST ? "Il te manque " + (WM.COST - p.tokens) + " jetons : gagne-en en jouant à CSguessr."
     : "Tu as " + p.tokens + " jetons.";
 }
@@ -134,7 +144,7 @@ $("pack").onclick = async () => {
   try {
     before = await WM.owned(); seen = {};
     if (FX) FX.packCharge($("pack"), "#f0b429"); else $("pack").classList.add("shake");
-    const [got] = await Promise.all([WM.open(), wait(FX ? 1500 : 900)]);
+    const [got] = await Promise.all([free ? WM.openFree() : WM.open(), wait(FX ? 1500 : 900)]);
     hand = got.slice().sort((a, b) => ORDER.indexOf(b.rarity) - ORDER.indexOf(a.rarity));
     idx = 0;
     if (FX) {   // la lumière qui sort du paquet annonce la meilleure carte

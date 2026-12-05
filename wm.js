@@ -246,6 +246,8 @@ h1{font-size:1.6rem}
   }
   const open = () => json("/rest/v1/rpc/open_booster", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
 
+  const openFree = () => json("/rest/v1/rpc/open_free_booster", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+
   // Réduit une photo à 1200 px max et la ré-encode en JPEG (retire aussi les données EXIF)
   async function compress(file) {
     const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -344,7 +346,7 @@ h1{font-size:1.6rem}
     el.className = "top"; el.textContent = "";
     const nav = h("nav"); nav.setAttribute("aria-label", "Navigation principale");
     const here = location.pathname.split("/").pop() || "index.html";
-    [["index.html", "Booster"], ["collection.html", "Collection"], ["creer.html", "Proposer une carte"], ["https://lucasjgou.github.io/CSguessr/", "CSguessr"]]
+    [["index.html", "Booster"], ["collection.html", "Collection"], ["marche.html", "Marché"], ["creer.html", "Proposer une carte"], ["https://lucasjgou.github.io/CSguessr/", "CSguessr"]]
       .forEach(([u, t]) => { const a = h("a", "", t); a.href = u; if (u === here) a.setAttribute("aria-current", "page"); nav.append(a); });
     const cb = h("button", "linkbtn", "Crédits"); cb.type = "button"; cb.onclick = openCredits; nav.append(cb);
     el.append(nav);
@@ -360,5 +362,5 @@ h1{font-size:1.6rem}
     return p;
   }
 
-  return { h, RAR, ORDER, CATS, COST, loadCards, compress, header, authBox, cardEl, owned, open, user: () => S, openCredits, api, json, login, sound };
+  return { h, RAR, ORDER, CATS, COST, loadCards, compress, header, authBox, cardEl, owned, open, openFree, user: () => S, openCredits, api, json, login, sound };
 })();
