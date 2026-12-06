@@ -9,10 +9,13 @@
 <script src="wm.js"></script>
 <style>
   .icons{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.5rem}
-  .icons button{font-size:1.8rem;min-width:3.6rem;min-height:3.6rem;padding:.3rem;background:rgba(255,255,255,.08)}
+  .icons button{min-width:4rem;min-height:4rem;padding:.3rem;background:rgba(255,255,255,.08);display:grid;place-items:center}
+  .big::before{width:2.6em!important;height:2.6em!important;font-size:1.15rem!important;margin:0!important}
+  .tier{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:99px;padding:.05rem .5rem;margin-left:.4rem;background:#2a3d45}
+  .tier.bronze{background:#8a4f22}.tier.argent{background:#8795a3;color:#10252d}.tier.or{background:#e0a82b;color:#10252d}.tier.legendaire{background:linear-gradient(90deg,#ff3d81,#a73dff,#3db8ff);color:#fff}
   .icons button:disabled{filter:grayscale(1);opacity:.35}
   .icons button[aria-pressed="true"]{outline:3px solid var(--signal)}
-  .quest{display:grid;grid-template-columns:3rem minmax(0,1fr) auto;gap:.75rem;align-items:center;padding:.8rem;border-radius:12px;background:rgba(255,255,255,.07);margin-bottom:.5rem}
+  .quest{display:grid;grid-template-columns:3.4rem minmax(0,1fr) auto;gap:.75rem;align-items:center;padding:.8rem;border-radius:12px;background:rgba(255,255,255,.07);margin-bottom:.5rem}
   .quest .ico{font-size:2rem;text-align:center}
   .quest p{margin:0;font-size:.9rem;color:#c3cec9}
   .quest progress{width:100%;accent-color:var(--signal)}
@@ -26,7 +29,7 @@
   <p class="msg" id="msg" role="status" aria-live="polite"></p>
   <div id="content" hidden>
     <h2>Mes icônes</h2>
-    <p class="lead">Clique sur une icône obtenue pour l’afficher à côté de ton pseudo. Clique à nouveau pour la retirer.</p>
+    <p class="lead">Tout le monde commence avec l’icône par défaut. Chaque quête terminée débloque une icône, d’autant plus rare et brillante que la quête est difficile : Bronze, Argent, Or, puis Légendaire. Clique sur une icône obtenue pour l’afficher à côté de ton pseudo.</p>
     <div class="icons" id="icons"></div>
     <h2>Quêtes</h2>
     <div id="list"></div>
@@ -44,21 +47,28 @@ async function act(fn) {
   busy = false; await init();
 }
 
+const TIER = { bronze: "Bronze", argent: "Argent", or: "Or", legendaire: "Légendaire" };
+const badge = (icon, tier) => { const s = h("span", "big"); s.dataset.icon = icon; s.dataset.tier = tier; return s; };
+
 function draw(quests) {
   $("icons").textContent = ""; $("list").textContent = "";
+  const d = h("button"); d.type = "button"; d.append(badge("👤", "base")); d.title = "Icône par défaut"; d.ariaLabel = "Icône par défaut";
+  d.setAttribute("aria-pressed", String(!quests.some((q) => q.equipped))); d.onclick = () => act(() => rpc("equip_icon", { p_quest: null }));
+  $("icons").append(d);
   quests.forEach((q) => {
-    const b = h("button", "", q.icon); b.type = "button"; b.disabled = !q.claimed;
+    const b = h("button"); b.append(badge(q.icon, q.tier)); b.type = "button"; b.disabled = !q.claimed;
     b.title = q.title; b.ariaLabel = q.title + (q.claimed ? "" : " (verrouillée)"); b.setAttribute("aria-pressed", String(q.equipped));
     b.onclick = () => act(() => rpc("equip_icon", { p_quest: q.equipped ? null : q.id }));
     $("icons").append(b);
 
     const row = h("div", "quest"), mid = h("div"), bar = h("progress");
     bar.max = q.target; bar.value = q.progress;
-    mid.append(h("strong", "", q.title), h("p", "", q.description + " · " + q.reward + " jetons"), bar, h("p", "", q.progress + " / " + q.target));
+    const tag = h("span", "tier " + q.tier, TIER[q.tier] || ""); const head = h("strong", "", q.title); head.append(tag);
+    mid.append(head, h("p", "", q.description + " · " + q.reward + " jetons"), bar, h("p", "", q.progress + " / " + q.target));
     let end;
     if (q.claimed) end = h("span", "", "✓ Obtenue");
     else { end = h("button", "", "Réclamer"); end.type = "button"; end.disabled = !q.done; end.onclick = () => act(() => rpc("claim_quest", { p_quest: q.id })); }
-    row.append(h("span", "ico", q.icon), mid, end);
+    const ico = h("span", "ico"); ico.append(badge(q.icon, q.tier)); row.append(ico, mid, end);
     $("list").append(row);
   });
 }

@@ -24,7 +24,6 @@
 <script>
 const $ = (id) => document.getElementById(id), { h, RAR, ORDER } = WM;
 let cards = [], own = {};
-ORDER.forEach((k) => $("f").append(new Option(RAR[k][0], k)));
 
 function draw() {
   const grid = $("grid"); grid.textContent = "";
@@ -43,6 +42,9 @@ async function init() {
   $("auth").textContent = "";
   if (!p) { $("content").hidden = true; $("count").textContent = ""; $("auth").append(WM.authBox(init)); return; }
   own = await WM.owned();
+  // Les cartes secrètes n’apparaissent dans le filtre qu’une fois la première découverte
+  $("f").length = 1;
+  ORDER.filter((k) => k !== "secrete" || cards.some((c) => c.rarity === "secrete" && own[c.id])).forEach((k) => $("f").append(new Option(RAR[k][0], k)));
   const n = cards.filter((c) => own[c.id]).length;
   $("count").textContent = n + " carte" + (n > 1 ? "s" : "") + " sur " + cards.length + " découverte" + (n > 1 ? "s" : "") + ".";
   $("content").hidden = false;
