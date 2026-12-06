@@ -117,7 +117,7 @@ h1{font-size:1.6rem}
   let S = null; try { S = JSON.parse(localStorage.getItem("wm_s")); } catch {}
   const save = (s) => { S = s; try { s ? localStorage.setItem("wm_s", JSON.stringify(s)) : localStorage.removeItem("wm_s"); } catch {} };
   const mail = (id) => id.includes("@") ? id.trim() : id.trim().toLowerCase() + "@users.wikimaster.app";
-  const keep = (j) => save({ token: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000 - 60000, id: j.user.id, email: j.user.email });
+  const keep = (j) => { cards = null; save({ token: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000 - 60000, id: j.user.id, email: j.user.email }); };
 
   async function auth(path, body) {
     const r = await fetch(root + "/auth/v1/" + path, { method: "POST", headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -125,9 +125,13 @@ h1{font-size:1.6rem}
     if (!r.ok) throw new Error(j.error_description || j.msg || j.message || "HTTP " + r.status);
     return j;
   }
+  const PSEUDO_WHY = { format: "Pseudo : 3 à 16 lettres, chiffres ou _.", interdit: "Ce pseudo n’est pas autorisé.", pris: "Ce pseudo est déjà pris." };
   const login = async (id, pw) => keep(await auth("token?grant_type=password", { email: mail(id), password: pw }));
   async function signup(pseudo, pw) {
     if (!/^[A-Za-z0-9_]{3,16}$/.test(pseudo)) throw new Error("Pseudo : 3 à 16 lettres, chiffres ou _.");
+    const bad = await fetch(root + "/rest/v1/rpc/pseudo_check", { method: "POST", headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ p: pseudo }) })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (bad) throw new Error(PSEUDO_WHY[bad] || "Pseudo refusé.");
     const j = await auth("signup", { email: mail(pseudo), password: pw, data: { pseudo } });
     if (!j.access_token) throw new Error("Désactive « Confirm email » dans Supabase (Authentication → Providers → Email).");
     keep(j);
@@ -340,6 +344,26 @@ h1{font-size:1.6rem}
   const chrome = () => { addSkip(); addFooter(); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", chrome); else chrome();
 
+  // ---------- Changer de pseudo ----------
+  function pseudoDialog(current, done) {
+    const dlg = h("dialog", "credits"); dlg.setAttribute("aria-labelledby", "pd-title");
+    const f = h("form", "body"), t = h("h2", "", "Changer de pseudo"), inp = h("input"), msg = h("p", "msg"), ok = h("button", "", "Valider"), no = h("button", "ghost", "Annuler");
+    t.id = "pd-title"; inp.value = current; inp.required = true; inp.minLength = 3; inp.maxLength = 16; inp.pattern = "[A-Za-z0-9_]{3,16}"; inp.autocomplete = "off"; inp.ariaLabel = "Nouveau pseudo";
+    ok.type = "submit"; no.type = "button"; no.onclick = () => dlg.close();
+    f.append(t, h("p", "", "3 à 16 lettres, chiffres ou _. Ton pseudo est unique et c’est aussi ton identifiant de connexion : un seul changement tous les 30 jours."), inp, msg, ok, no);
+    f.onsubmit = async (e) => {
+      e.preventDefault(); ok.disabled = true; msg.textContent = "…";
+      try {
+        await json("/rest/v1/rpc/change_pseudo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ p_new: inp.value.trim() }) });
+        const j = await auth("token?grant_type=refresh_token", { refresh_token: S.refresh }); keep(j);
+        dlg.close(); done();
+      } catch (er) { const m = /"message":"([^"]+)/.exec(er.message); msg.textContent = m ? m[1] : er.message; }
+      ok.disabled = false;
+    };
+    dlg.append(f); dlg.addEventListener("close", () => dlg.remove());
+    document.body.append(dlg); dlg.showModal(); inp.select();
+  }
+
   // ---------- Barre du haut ----------
   async function header(el) {
     await loadCards();
@@ -357,6 +381,7 @@ h1{font-size:1.6rem}
     const paint = () => { sb.textContent = (sound.enabled() ? "🔊" : "🔇") + " Son"; sb.setAttribute("aria-pressed", String(sound.enabled())); };
     sb.onclick = () => { sound.toggle(); paint(); };
     paint(); who.append(sb);
+    if (S && p) { const c = h("button", "ghost", "Changer de pseudo"); c.type = "button"; c.onclick = () => pseudoDialog(p.pseudo, () => location.reload()); who.append(c); if (location.hash === "#pseudo") { history.replaceState(null, "", location.pathname); setTimeout(c.onclick, 0); } }
     if (S) { const b = h("button", "ghost", "Quitter"); b.type = "button"; b.onclick = () => { save(null); location.reload(); }; who.append(b); }
     el.append(who);
     return p;
