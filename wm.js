@@ -151,6 +151,16 @@ h1{font-size:1.6rem}
     return r.status === 204 ? null : r.json();
   }
 
+  // L'API renvoie au plus 1000 lignes par requête : on lit par pages pour ne perdre aucune carte
+  async function jsonAll(path) {
+    const all = [];
+    for (let from = 0; ; from += 1000) {
+      const page = await json(path, { headers: { Range: from + "-" + (from + 999), "Range-Unit": "items" } });
+      all.push(...page);
+      if (page.length < 1000) return all;
+    }
+  }
+
   function authBox(done, admin) {
     const f = h("form", "box"), id = h("input"), pw = h("input"), msg = h("p", "msg");
     id.placeholder = id.ariaLabel = admin ? "E-mail admin" : "Pseudo"; id.required = true; id.autocomplete = "username";
@@ -222,7 +232,7 @@ h1{font-size:1.6rem}
   let cards = null;
   async function loadCards() {
     if (cards) return cards;
-    try { if (!ok) throw 0; cards = await json("/rest/v1/cards?select=*&approved=eq.true&order=name"); }
+    try { if (!ok) throw 0; cards = await jsonAll("/rest/v1/cards?select=*&approved=eq.true&order=name,id"); }
     catch { cards = []; }
     return cards;
   }
@@ -245,7 +255,7 @@ h1{font-size:1.6rem}
   }
   async function owned() {
     if (!S) return {};
-    const m = {}; (await json("/rest/v1/collection?select=card_id,qty")).forEach((r) => (m[r.card_id] = r.qty));
+    const m = {}; (await jsonAll("/rest/v1/collection?select=card_id,qty&order=card_id")).forEach((r) => (m[r.card_id] = r.qty));
     return m;
   }
   const open = () => json("/rest/v1/rpc/open_booster", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });

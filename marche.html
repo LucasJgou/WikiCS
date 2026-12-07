@@ -13,6 +13,9 @@
   .lot form{display:flex;gap:.4rem}
   .lot input{min-width:0;flex:1}
   .lead-me{color:#7fe0ae;font-weight:700}
+  .own{display:inline-block;border-radius:99px;padding:.1rem .7rem;font-size:.85rem;font-weight:800;margin:.2rem 0}
+  .own.new{background:var(--signal);color:var(--ink)}
+  .own.have{background:rgba(255,255,255,.1);color:#b9c7cc;font-weight:600}
   #sell{display:grid;gap:.6rem;max-width:720px;margin:0 0 1.5rem}
   #sell>label:not(.check){max-width:420px}
   #pickBox{border:0;padding:0;margin:0;min-width:0}
@@ -59,7 +62,7 @@
 </main>
 <script>
 const $ = (id) => document.getElementById(id), { h } = WM;
-let data = [], offset = 0, me = null, busy = false, lastSettle = 0;
+let data = [], offset = 0, me = null, busy = false, lastSettle = 0, mine = {}, ownedAt = 0;
 const rpc = (name, body) => WM.json("/rest/v1/rpc/" + name, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 const why = (e) => { const m = /"message":"([^"]+)/.exec(e.message); return m ? m[1] : e.message; };
 const say = (text, good) => { $("msg").style.color = good ? "#7fe0ae" : "#ff8f86"; $("msg").textContent = text; };
@@ -74,6 +77,10 @@ function left(end) {
 function lot(a) {
   const box = h("div", "lot"); box.dataset.id = a.id;
   box.append(WM.cardEl(a.card));
+  if (me) {
+    const q = mine[a.card.id] || 0, t = h("p", "own " + (q ? "have" : "new"), q ? "Déjà dans ta collection (×" + q + ")" : "✨ Nouvelle dans ta collection !");
+    box.append(t);
+  }
   const sp = h("p", "", "Vendeur : "); sp.append(h("span", "who", a.is_bot ? "Bot du marché" : a.seller)); box.append(sp);
   box.append(h("p", a.i_lead ? "lead-me" : "", a.current_bid === null ? "Départ : " + a.start_price + " jetons" : "Enchère : " + a.current_bid + " jetons (" + (a.i_lead ? "tu mènes" : a.bidder) + ")"));
   if (a.status !== "active") {
@@ -108,6 +115,7 @@ function draw() {
 async function load() {
   try {
     const r = await rpc("list_auctions");
+    if (me && Date.now() - ownedAt > 20000) { ownedAt = Date.now(); mine = await WM.owned().catch(() => mine); }
     offset = Date.parse(r.now) - Date.now(); data = r.auctions;
     $("fee").textContent = "Taxe prélevée sur la vente : " + r.fee_pct + " %.";
     draw();
@@ -134,7 +142,7 @@ async function loadSellable() {
 $("pick").onchange = () => { $("send").disabled = !chosen(); };
 
 async function refresh() {
-  me = await WM.header($("top"));
+  me = await WM.header($("top")); ownedAt = 0;
   $("sellBox").hidden = !me;
   await loadSellable();
   await load();
