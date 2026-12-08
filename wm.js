@@ -28,6 +28,11 @@ h1{font-size:1.9rem;font-weight:800;margin:.8rem 0 .25rem}
 .top nav a,.top nav .linkbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 .9rem;border-radius:999px;background:rgba(255,255,255,.08);color:var(--paper);font-weight:700;text-decoration:none}
 .top nav a:hover,.top nav .linkbtn:hover{background:rgba(255,255,255,.18)}
 .top nav a[aria-current=page]{background:var(--signal);color:var(--ink)}
+.top nav a.play{background:linear-gradient(135deg,#34b27b,#1d8a5a);color:#fff;font-weight:800;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 4px 16px rgba(52,178,123,.55);margin-left:.3rem}
+.top nav a.play:hover{background:linear-gradient(135deg,#3fc88a,#23a06b);transform:translateY(-1px)}
+.top nav a.play:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
+.top nav a.play::before{content:"📍";margin-right:.4rem}
+.top nav a.play::after{content:"→";margin-left:.4rem}
 .top .who{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 .top .who button{min-height:44px;padding:.5rem 1rem}
 .pill{display:inline-flex;align-items:center;min-height:44px;background:rgba(16,37,45,.85);border:1px solid rgba(245,246,242,.35);border-radius:999px;padding:0 1rem;font-weight:700}
@@ -381,16 +386,12 @@ h1{font-size:1.6rem}
     const nav = h("nav"); nav.setAttribute("aria-label", "Navigation principale");
     const here = location.pathname.split("/").pop() || "index.html";
     [["index.html", "Booster"], ["collection.html", "Collection"], ["marche.html", "Marché"], ["quetes.html", "Quêtes"], ["creer.html", "Proposer une carte"], ["https://lucasjgou.github.io/CSguessr/", "CSguessr"]]
-      .forEach(([u, t]) => { const a = h("a", "", t); a.href = u; if (u === here) a.setAttribute("aria-current", "page"); nav.append(a); });
+      .forEach(([u, t]) => { const a = h("a", t === "CSguessr" ? "play" : "", t); a.href = u; if (u === here) a.setAttribute("aria-current", "page"); nav.append(a); });
     const cb = h("button", "linkbtn", "Crédits"); cb.type = "button"; cb.onclick = openCredits; nav.append(cb);
     el.append(nav);
     const p = await me().catch(() => null);
     const who = h("div", "who");
     who.append(h("span", "pill", p ? p.pseudo + " · " + p.tokens + " jetons" : "Non connecté"));
-    const sb = h("button", "ghost"); sb.type = "button";
-    const paint = () => { sb.textContent = (sound.enabled() ? "🔊" : "🔇") + " Son"; sb.setAttribute("aria-pressed", String(sound.enabled())); };
-    sb.onclick = () => { sound.toggle(); paint(); };
-    paint(); who.append(sb);
     if (S && p) { const c = h("button", "ghost", "Changer de pseudo"); c.type = "button"; c.onclick = () => pseudoDialog(p.pseudo, () => location.reload()); who.append(c); if (location.hash === "#pseudo") { history.replaceState(null, "", location.pathname); setTimeout(c.onclick, 0); } }
     if (S) { const b = h("button", "ghost", "Quitter"); b.type = "button"; b.onclick = () => { save(null); location.reload(); }; who.append(b); }
     el.append(who);
