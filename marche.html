@@ -13,6 +13,8 @@
   .lot form{display:flex;gap:.4rem}
   .lot input{min-width:0;flex:1}
   .lead-me{color:#7fe0ae;font-weight:700}
+  .undo{background:none;border:0;padding:.2rem 0;min-height:0;font:inherit;font-size:.85rem;color:#b9c7cc;text-decoration:underline;cursor:pointer;justify-self:start}
+  .undo.sure{color:var(--signal);font-weight:800}
   .own{display:inline-block;border-radius:99px;padding:.1rem .7rem;font-size:.85rem;font-weight:800;margin:.2rem 0}
   .own.new{background:var(--signal);color:var(--ink)}
   .own.have{background:rgba(255,255,255,.1);color:#b9c7cc;font-weight:600}
@@ -62,7 +64,7 @@
 </main>
 <script>
 const $ = (id) => document.getElementById(id), { h } = WM;
-let data = [], offset = 0, me = null, busy = false, lastSettle = 0, mine = {}, ownedAt = 0;
+let data = [], offset = 0, me = null, busy = false, lastSettle = 0, mine = {}, ownedAt = 0, lockMin = 10, sure = null, sureTimer = 0;
 const rpc = (name, body) => WM.json("/rest/v1/rpc/" + name, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 const why = (e) => { const m = /"message":"([^"]+)/.exec(e.message); return m ? m[1] : e.message; };
 const say = (text, good) => { $("msg").style.color = good ? "#7fe0ae" : "#ff8f86"; $("msg").textContent = text; };
@@ -89,6 +91,18 @@ function lot(a) {
   }
   const time = h("p", "time", left(a.ends_at)); time.dataset.end = a.ends_at;
   box.append(h("p", "", "Pas minimum : " + a.min_increment + (a.anti_snipe ? " · anti-sniping" : "")), time);
+  // Annuler sa mise : réservé au meneur, jamais dans les dernières minutes (la base applique la même règle)
+  if (a.can_cancel && Date.parse(a.ends_at) - Date.now() - offset > lockMin * 60000) {
+    const u = h("button", "undo" + (sure === a.id ? " sure" : ""), sure === a.id ? "Confirmer ? Tes jetons te sont rendus" : "Annuler ma mise"); u.type = "button";
+    u.onclick = () => {
+      if (sure !== a.id) {   // premier clic : demande confirmation (l'état survit au rafraîchissement automatique)
+        sure = a.id; clearTimeout(sureTimer); sureTimer = setTimeout(() => { sure = null; draw(); }, 6000); draw(); return;
+      }
+      sure = null; clearTimeout(sureTimer);
+      act(u, () => rpc("cancel_bid", { p_auction: a.id }), "Mise annulée : tes jetons te sont rendus.");
+    };
+    box.append(u);
+  }
   if (me && !a.is_mine) {
     const f = h("form"), i = h("input"), b = h("button", "", "Enchérir");
     i.type = "number"; i.min = a.min_next; i.max = 1000000; i.required = true; i.value = a.min_next; i.ariaLabel = "Ta mise pour " + a.card.name; b.type = "submit";
@@ -101,7 +115,7 @@ function lot(a) {
 
 function draw() {
   // Ne pas effacer une mise en cours de saisie
-  const typing = document.activeElement && document.activeElement.closest(".lot");
+  const typing = document.activeElement && document.activeElement.tagName === "INPUT" && document.activeElement.closest(".lot");
   const keep = typing ? { id: typing.dataset.id, value: document.activeElement.value } : null;
   const open = data.filter((a) => a.status === "active"), done = data.filter((a) => a.status !== "active");
   $("open").textContent = ""; $("done").textContent = "";
@@ -116,7 +130,7 @@ async function load() {
   try {
     const r = await rpc("list_auctions");
     if (me && Date.now() - ownedAt > 20000) { ownedAt = Date.now(); mine = await WM.owned().catch(() => mine); }
-    offset = Date.parse(r.now) - Date.now(); data = r.auctions;
+    offset = Date.parse(r.now) - Date.now(); data = r.auctions; lockMin = r.cancel_lock_min ?? 10;
     $("fee").textContent = "Taxe prélevée sur la vente : " + r.fee_pct + " %.";
     draw();
   } catch (e) { say("Marché indisponible : " + why(e)); }
