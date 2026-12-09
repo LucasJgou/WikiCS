@@ -79,6 +79,9 @@ function left(end) {
 function lot(a) {
   const box = h("div", "lot"); box.dataset.id = a.id;
   box.append(WM.cardEl(a.card));
+  const sr = h("a", "srch", "🔍 Voir dans ma collection"); sr.href = "collection.html?q=" + encodeURIComponent(a.card.name);
+  sr.style.cssText = "display:block;text-align:center;font-size:.8rem;margin:.35rem 0 0;opacity:.85";
+  if (me) box.append(sr);
   if (me) {
     const q = mine[a.card.id] || 0, t = h("p", "own " + (q ? "have" : "new"), q ? "Déjà dans ta collection (×" + q + ")" : "✨ Nouvelle dans ta collection !");
     box.append(t);
