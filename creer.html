@@ -13,6 +13,7 @@
 <title>Proposer une carte – WikiCS</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script src="config.js"></script>
+<script src="i18n.js"></script>
 <script src="wm.js"></script>
 </head>
 <body>
@@ -38,12 +39,17 @@
 <script>
 const $ = (id) => document.getElementById(id), { RAR, CATS } = WM;
 let blob = null, url = null;
-Object.entries(CATS).forEach(([k, v]) => $("cat").append(new Option(v, k)));
-Object.entries(RAR).filter(([k]) => k !== "secrete").forEach(([k, v]) => $("rar").append(new Option(v[0], k)));
+function fillOptions() {
+  const c = $("cat").value, r = $("rar").value; $("cat").textContent = ""; $("rar").textContent = "";
+  Object.entries(CATS).forEach(([k, v]) => $("cat").append(new Option(v, k)));
+  Object.entries(RAR).filter(([k]) => k !== "secrete").forEach(([k, v]) => $("rar").append(new Option(v[0], k)));
+  if (c) $("cat").value = c; if (r) $("rar").value = r;
+}
+fillOptions();
 
 function preview() {
   $("prev").textContent = "";
-  $("prev").append(WM.cardEl({ name: $("name").value || "Nom de la carte", description: $("desc").value || "Description de la carte", category: $("cat").value, rarity: $("rar").value, url, emoji: "📷" }));
+  $("prev").append(WM.cardEl({ name: $("name").value || t("Nom de la carte"), description: $("desc").value || t("Description de la carte"), category: $("cat").value, rarity: $("rar").value, url, emoji: "📷" }));
 }
 ["name", "desc", "cat", "rar"].forEach((id) => $(id).addEventListener("input", preview));
 
@@ -65,27 +71,27 @@ $("file").onchange = async (e) => {
   blob = null; url = null;
   if (e.target.files[0]) {
     try { blob = await compress(e.target.files[0]); url = URL.createObjectURL(blob); }
-    catch { $("msg").textContent = "Format d’image non lu. Essaie une photo JPEG ou PNG."; }
+    catch { $("msg").textContent = t("Format d’image non lu. Essaie une photo JPEG ou PNG."); }
   }
   preview();
 };
 
 $("f").onsubmit = async (e) => {
   e.preventDefault();
-  if (!blob) return ($("msg").textContent = "Choisis une photo.");
-  $("send").disabled = true; $("msg").style.color = ""; $("msg").textContent = "Envoi en cours…";
+  if (!blob) return ($("msg").textContent = t("Choisis une photo."));
+  $("send").disabled = true; $("msg").style.color = ""; $("msg").textContent = t("Envoi en cours…");
   try {
     const path = crypto.randomUUID() + ".jpg";
     let r = await WM.api("/storage/v1/object/cards/" + path, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob });
-    if (!r.ok) throw new Error("envoi de l’image refusé (" + r.status + ")");
+    if (!r.ok) throw new Error(t("envoi de l’image refusé ({n})", { n: r.status }));
     r = await WM.api("/rest/v1/cards", {
       method: "POST", headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
       body: JSON.stringify({ name: $("name").value.trim(), description: $("desc").value.trim(), category: $("cat").value, rarity: $("rar").value, path })
     });
-    if (!r.ok) throw new Error("enregistrement de la carte refusé (" + r.status + ")");
-    $("msg").style.color = "#7fe0ae"; $("msg").textContent = "Carte envoyée, merci ! Elle apparaîtra après validation.";
+    if (!r.ok) throw new Error(t("enregistrement de la carte refusé ({n})", { n: r.status }));
+    $("msg").style.color = "#7fe0ae"; $("msg").textContent = t("Carte envoyée, merci ! Elle apparaîtra après validation.");
     $("f").reset(); blob = url = null; preview();
-  } catch (err) { $("msg").style.color = "#ff8f86"; $("msg").textContent = "Échec : " + err.message; }
+  } catch (err) { $("msg").style.color = "#ff8f86"; $("msg").textContent = t("Échec : {e}", { e: err.message }); }
   $("send").disabled = false;
 };
 
@@ -96,6 +102,7 @@ async function init() {
   $("wrap").style.display = logged ? "grid" : "none";
   if (logged) preview(); else $("auth").append(WM.authBox(init));
 }
+onLang(() => { fillOptions(); init(); });
 init();
 </script>
 </body>

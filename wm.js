@@ -2,9 +2,12 @@
 const WM = (() => {
   const ok = typeof SUPABASE_URL === "string" && typeof SUPABASE_KEY === "string" && !SUPABASE_URL.includes("VOTRE-PROJET");
   const root = ok ? SUPABASE_URL.replace(/\/$/, "") : "";
-  const RAR = { commune: ["Commune", "#8aa0a8"], peu_commune: ["Peu commune", "#2f9e6b"], rare: ["Rare", "#3b82d6"], epique: ["Épique", "#9b59d0"], legendaire: ["Légendaire", "#f0b429"], secrete: ["Secrète", "#d4af37"] };
+  const tt = (fr, v) => window.t(fr, v);
+  const lab = (fr, color) => { const a = [null, color]; Object.defineProperty(a, 0, { get: () => tt(fr) }); return a; };   // [nom traduit, couleur]
+  const RAR = { commune: lab("Commune", "#8aa0a8"), peu_commune: lab("Peu commune", "#2f9e6b"), rare: lab("Rare", "#3b82d6"), epique: lab("Épique", "#9b59d0"), legendaire: lab("Légendaire", "#f0b429"), secrete: lab("Secrète", "#d4af37") };
   const ORDER = ["secrete", "legendaire", "epique", "rare", "peu_commune", "commune"];
-  const CATS = { lieu: "Lieu", salle: "Salle", asso: "Asso", evenement: "Événement", tradition: "Tradition", cours: "Cours", personne: "Personne", autre: "Autre" };
+  const CATS = {}; Object.entries({ lieu: "Lieu", salle: "Salle", asso: "Asso", evenement: "Événement", tradition: "Tradition", cours: "Cours", personne: "Personne", autre: "Autre" })
+    .forEach(([k, fr]) => Object.defineProperty(CATS, k, { get: () => tt(fr), enumerable: true }));
   const COST = 15;
   const CAT_EMO = { lieu: "📍", salle: "🚪", asso: "🤝", evenement: "🎉", tradition: "🎭", cours: "📘", personne: "🧑‍🎓", autre: "✨" };
 
@@ -131,14 +134,15 @@ h1{font-size:1.6rem}
     return j;
   }
   const PSEUDO_WHY = { format: "Pseudo : 3 à 16 lettres, chiffres ou _.", interdit: "Ce pseudo n’est pas autorisé.", pris: "Ce pseudo est déjà pris." };
+  const FMT = "Pseudo : 3 à 16 lettres, chiffres ou _.";
   const login = async (id, pw) => keep(await auth("token?grant_type=password", { email: mail(id), password: pw }));
   async function signup(pseudo, pw) {
-    if (!/^[A-Za-z0-9_]{3,16}$/.test(pseudo)) throw new Error("Pseudo : 3 à 16 lettres, chiffres ou _.");
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(pseudo)) throw new Error(tt(FMT));
     const bad = await fetch(root + "/rest/v1/rpc/pseudo_check", { method: "POST", headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ p: pseudo }) })
       .then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    if (bad) throw new Error(PSEUDO_WHY[bad] || "Pseudo refusé.");
+    if (bad) throw new Error(tt(PSEUDO_WHY[bad] || "Pseudo refusé."));
     const j = await auth("signup", { email: mail(pseudo), password: pw, data: { pseudo } });
-    if (!j.access_token) throw new Error("Désactive « Confirm email » dans Supabase (Authentication → Providers → Email).");
+    if (!j.access_token) throw new Error(tt("Désactive « Confirm email » dans Supabase (Authentication → Providers → Email)."));
     keep(j);
   }
   async function token() {
@@ -168,14 +172,14 @@ h1{font-size:1.6rem}
 
   function authBox(done, admin) {
     const f = h("form", "box"), id = h("input"), pw = h("input"), msg = h("p", "msg");
-    id.placeholder = id.ariaLabel = admin ? "E-mail admin" : "Pseudo"; id.required = true; id.autocomplete = "username";
-    pw.type = "password"; pw.placeholder = pw.ariaLabel = "Mot de passe"; pw.required = true; pw.minLength = 6; pw.autocomplete = "current-password";
-    const b1 = h("button", "", "Se connecter"); b1.type = "submit";
-    f.append(h("h2", "", admin ? "Connexion admin" : "Connecte-toi pour jouer"), id, pw, b1);
+    id.placeholder = id.ariaLabel = tt(admin ? "E-mail admin" : "Pseudo"); id.required = true; id.autocomplete = "username";
+    pw.type = "password"; pw.placeholder = pw.ariaLabel = tt("Mot de passe"); pw.required = true; pw.minLength = 6; pw.autocomplete = "current-password";
+    const b1 = h("button", "", tt("Se connecter")); b1.type = "submit";
+    f.append(h("h2", "", tt(admin ? "Connexion admin" : "Connecte-toi pour jouer")), id, pw, b1);
     const run = async (fn) => { msg.textContent = "…"; try { await fn(); done(); } catch (e) { msg.textContent = e.message; } };
     f.onsubmit = (e) => { e.preventDefault(); run(() => login(id.value, pw.value)); };
     if (!admin) {
-      const b2 = h("button", "ghost", "Créer le compte"); b2.type = "button";
+      const b2 = h("button", "ghost", tt("Créer le compte")); b2.type = "button";
       b2.onclick = () => run(() => signup(id.value.trim(), pw.value));
       f.append(b2);
     }
@@ -296,42 +300,42 @@ h1{font-size:1.6rem}
     ["GitHub Pages", "Hébergement du site", "https://pages.github.com"],
     ["Google Fonts", "Police Bricolage Grotesque (licence SIL Open Font License)", "https://fonts.google.com/specimen/Bricolage+Grotesque"]
   ];
-  const COPYRIGHT = "© " + INFO.year + " " + INFO.name + " - Créé par Lucas Jégou, Roman Joly et Maxime Maygnan";
+  const COPYRIGHT = () => tt("© {y} {n} - Créé par Lucas Jégou, Roman Joly et Maxime Maygnan", { y: INFO.year, n: INFO.name });
 
   const ext = (text, url, cls) => { const a = h("a", cls || "", text); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; };
   let creditsDlg = null;
 
   function buildCredits() {
     const dlg = h("dialog", "credits"); dlg.setAttribute("aria-labelledby", "credits-title");
-    const bar = h("div", "bar"), t = h("div"), title = h("h2", "", "Crédits"); title.id = "credits-title";
+    const bar = h("div", "bar"), t = h("div"), title = h("h2", "", tt("Crédits")); title.id = "credits-title";
     t.append(title, h("small", "", INFO.name + " · " + INFO.version + " · " + INFO.year));
-    const x = h("button", "ghost", "Fermer"); x.type = "button"; x.onclick = () => dlg.close();
+    const x = h("button", "ghost", tt("Fermer")); x.type = "button"; x.onclick = () => dlg.close();
     bar.append(t, x);
 
     const body = h("div", "body");
-    body.append(h("p", "", INFO.name + " est un jeu de cartes à collectionner sur la vie du campus de CentraleSupélec : salles, assos, cours, lieux… Les jetons se gagnent en jouant à CSguessr."));
+    body.append(h("p", "", tt("{n} est un jeu de cartes à collectionner sur la vie du campus de CentraleSupélec : salles, assos, cours, lieux… Les jetons se gagnent en jouant à CSguessr.", { n: INFO.name })));
 
-    body.append(h("h3", "", "Les fondateurs"));
+    body.append(h("h3", "", tt("Les fondateurs")));
     TEAM.forEach(([name, role, url]) => {
       const row = h("div", "row"), who = h("div");
-      who.append(h("strong", "", name), h("small", "", role));
+      who.append(h("strong", "", name), h("small", "", tt(role)));
       row.append(who, ext("LinkedIn", url, "pill2")); body.append(row);
     });
-    body.append(h("p", "", "Une question, une idée, une carte à signaler ? Écris-nous sur LinkedIn."));
+    body.append(h("p", "", tt("Une question, une idée, une carte à signaler ? Écris-nous sur LinkedIn.")));
 
-    body.append(h("h3", "", "Outils et ressources"));
+    body.append(h("h3", "", tt("Outils et ressources")));
     TOOLS.forEach(([name, what, url]) => {
       const row = h("div", "row"), who = h("div"), strong = h("strong"); strong.append(ext(name, url));
-      who.append(strong, h("small", "", what)); row.append(who); body.append(row);
+      who.append(strong, h("small", "", tt(what))); row.append(who); body.append(row);
     });
 
-    body.append(h("h3", "", "Contenus et données"));
-    body.append(h("p", "", "Les cartes sont proposées par les joueurs et vérifiées avant d’apparaître dans le jeu. Seuls ton pseudo, tes jetons et ta collection sont enregistrés."));
-    body.append(h("p", "", "Les noms, logos et marques cités appartiennent à leurs propriétaires respectifs."));
-    const j = h("p", "", "Jeu associé : "); j.append(ext("CSguessr", "https://lucasjgou.github.io/CSguessr/"));
-    body.append(j, h("p", "", COPYRIGHT));
+    body.append(h("h3", "", tt("Contenus et données")));
+    body.append(h("p", "", tt("Les cartes sont proposées par les joueurs et vérifiées avant d’apparaître dans le jeu. Seuls ton pseudo, tes jetons et ta collection sont enregistrés.")));
+    body.append(h("p", "", tt("Les noms, logos et marques cités appartiennent à leurs propriétaires respectifs.")));
+    const j = h("p", "", tt("Jeu associé : ")); j.append(ext("CSguessr", "https://lucasjgou.github.io/CSguessr/"));
+    body.append(j, h("p", "", COPYRIGHT()));
 
-    const close = h("button", "", "Fermer"); close.type = "button"; close.style.marginTop = ".8rem"; close.onclick = () => dlg.close();
+    const close = h("button", "", tt("Fermer")); close.type = "button"; close.style.marginTop = ".8rem"; close.onclick = () => dlg.close();
     body.append(close);
     dlg.append(bar, body);
     dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });   // clic en dehors = fermer
@@ -344,8 +348,8 @@ h1{font-size:1.6rem}
 
   function addFooter() {
     if (document.querySelector(".foot")) return;
-    const f = h("footer", "foot"), b = h("button", "linkbtn", "Crédits"); b.type = "button"; b.onclick = openCredits;
-    f.append(COPYRIGHT + " · " + INFO.version + " · ", b);
+    const f = h("footer", "foot"), b = h("button", "linkbtn", tt("Crédits")); b.type = "button"; b.onclick = openCredits;
+    f.append(COPYRIGHT() + " · " + INFO.version + " · ", b);
     document.body.append(f);
   }
   // Lien « Aller au contenu » pour la navigation au clavier
@@ -353,19 +357,25 @@ h1{font-size:1.6rem}
     const m = document.querySelector("main");
     if (!m || document.querySelector(".skip")) return;
     m.id = m.id || "main"; m.tabIndex = -1;
-    const a = h("a", "skip", "Aller au contenu"); a.href = "#" + m.id;
+    const a = h("a", "skip", tt("Aller au contenu")); a.href = "#" + m.id;
     document.body.prepend(a);
   }
   const chrome = () => { addSkip(); addFooter(); };
+  // Changement de langue : le pied de page, le lien d'accès rapide et la fenêtre « Crédits » sont reconstruits
+  window.onLang(() => {
+    document.querySelectorAll(".foot,.skip").forEach((e) => e.remove());
+    if (creditsDlg) { const open = creditsDlg.open; creditsDlg.remove(); creditsDlg = null; if (open) openCredits(); }
+    chrome();
+  });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", chrome); else chrome();
 
   // ---------- Changer de pseudo ----------
   function pseudoDialog(current, done) {
     const dlg = h("dialog", "credits"); dlg.setAttribute("aria-labelledby", "pd-title");
-    const f = h("form", "body"), t = h("h2", "", "Changer de pseudo"), inp = h("input"), msg = h("p", "msg"), ok = h("button", "", "Valider"), no = h("button", "ghost", "Annuler");
-    t.id = "pd-title"; inp.value = current; inp.required = true; inp.minLength = 3; inp.maxLength = 16; inp.pattern = "[A-Za-z0-9_]{3,16}"; inp.autocomplete = "off"; inp.ariaLabel = "Nouveau pseudo";
+    const f = h("form", "body"), t = h("h2", "", tt("Changer de pseudo")), inp = h("input"), msg = h("p", "msg"), ok = h("button", "", tt("Valider")), no = h("button", "ghost", tt("Annuler"));
+    t.id = "pd-title"; inp.value = current; inp.required = true; inp.minLength = 3; inp.maxLength = 16; inp.pattern = "[A-Za-z0-9_]{3,16}"; inp.autocomplete = "off"; inp.ariaLabel = tt("Nouveau pseudo");
     ok.type = "submit"; no.type = "button"; no.onclick = () => dlg.close();
-    f.append(t, h("p", "", "3 à 16 lettres, chiffres ou _. Ton pseudo est unique et c’est aussi ton identifiant de connexion : un seul changement tous les 30 jours."), inp, msg, ok, no);
+    f.append(t, h("p", "", tt("3 à 16 lettres, chiffres ou _. Ton pseudo est unique et c’est aussi ton identifiant de connexion : un seul changement tous les 30 jours.")), inp, msg, ok, no);
     f.onsubmit = async (e) => {
       e.preventDefault(); ok.disabled = true; msg.textContent = "…";
       try {
@@ -383,22 +393,23 @@ h1{font-size:1.6rem}
   async function header(el) {
     await loadCards();
     el.className = "top"; el.textContent = "";
-    const nav = h("nav"); nav.setAttribute("aria-label", "Navigation principale");
+    const nav = h("nav"); nav.setAttribute("aria-label", tt("Navigation principale"));
     const here = location.pathname.split("/").pop() || "index.html";
     [["index.html", "Booster"], ["collection.html", "Collection"], ["marche.html", "Marché"], ["quetes.html", "Quêtes"], ["creer.html", "Proposer une carte"], ["https://lucasjgou.github.io/CSguessr/", "CSguessr"]]
-      .forEach(([u, t]) => { const a = h("a", t === "CSguessr" ? "play" : "", t); a.href = u; if (u === here) a.setAttribute("aria-current", "page"); nav.append(a); });
-    const cb = h("button", "linkbtn", "Crédits"); cb.type = "button"; cb.onclick = openCredits; nav.append(cb);
+      .forEach(([u, t]) => { const a = h("a", t === "CSguessr" ? "play" : "", tt(t)); a.href = u; if (u === here) a.setAttribute("aria-current", "page"); nav.append(a); });
+    const cb = h("button", "linkbtn", tt("Crédits")); cb.type = "button"; cb.onclick = openCredits; nav.append(cb);
     el.append(nav);
     const p = await me().catch(() => null);
     const who = h("div", "who");
-    who.append(h("span", "pill", p ? p.pseudo + " · " + p.tokens + " jetons" : "Non connecté"));
-    if (S && p) { const c = h("button", "ghost", "Changer de pseudo"); c.type = "button"; c.onclick = () => pseudoDialog(p.pseudo, () => location.reload()); who.append(c); if (location.hash === "#pseudo") { history.replaceState(null, "", location.pathname); setTimeout(c.onclick, 0); } }
-    if (S) { const b = h("button", "ghost", "Quitter"); b.type = "button"; b.onclick = () => { save(null); location.reload(); }; who.append(b); }
+    who.append(window.langSwitch());
+    who.append(h("span", "pill", p ? tt("{p} · {n} jetons", { p: p.pseudo, n: p.tokens }) : tt("Non connecté")));
+    if (S && p) { const c = h("button", "ghost", tt("Changer de pseudo")); c.type = "button"; c.onclick = () => pseudoDialog(p.pseudo, () => location.reload()); who.append(c); if (location.hash === "#pseudo") { history.replaceState(null, "", location.pathname); setTimeout(c.onclick, 0); } }
+    if (S) { const b = h("button", "ghost", tt("Quitter")); b.type = "button"; b.onclick = () => { save(null); location.reload(); }; who.append(b); }
     el.append(who);
     return p;
   }
 
-  return { h, RAR, ORDER, CATS, COST, loadCards, compress, header, authBox, cardEl, owned, open, openFree, user: () => S, openCredits, api, json, login, sound };
+  return { t: tt, h, RAR, ORDER, CATS, COST, loadCards, compress, header, authBox, cardEl, owned, open, openFree, user: () => S, openCredits, api, json, login, sound };
 })();
 
 // Icônes de quêtes à côté des pseudos

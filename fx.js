@@ -228,9 +228,9 @@ html,body{overflow-x:clip}
       const t = TIMES[o.rarity] || TIMES.epique, big = o.rarity !== "epique", secret = o.rarity === "secrete";
       const color = secret ? "#d4af37" : o.color, timers = [];
       const el = h("div", "fx-walk"); el.style.setProperty("--c", color);
-      el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Révélation d’une grande carte");
+      el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", (window.t ? window.t("Révélation d’une grande carte") : "Révélation d’une grande carte"));
       const stageBox = h("div"); stageBox.setAttribute("aria-live", "polite"); stageBox.style.display = "contents";
-      const skip = h("button", "ghost fx-btn fx-skip"); skip.type = "button"; skip.textContent = "Passer";
+      const skip = h("button", "ghost fx-btn fx-skip"); skip.type = "button"; skip.textContent = window.t ? window.t("Passer") : "Passer";
       el.append(h("div", "fx-beam l"), h("div", "fx-beam r"), stageBox, skip);
       const blocked = [...document.body.children].filter((c) => !c.inert);
       blocked.forEach((c) => (c.inert = true));
@@ -247,8 +247,8 @@ html,body{overflow-x:clip}
         if (shown) return; shown = true; timers.forEach(clearTimeout);
         stageBox.textContent = ""; skip.remove();
         const rays = h("div", "fx-rays"), title = h("div", "fx-title"), hero = h("div", "fx-hero"), go = h("button", "fx-btn"), sr = h("span");
-        title.textContent = secret ? "Carte secrète" : o.label;
-        hero.append(o.card); go.type = "button"; go.textContent = "Continuer";
+        title.textContent = secret ? (window.t ? window.t("Carte secrète") : "Carte secrète") : o.label;
+        hero.append(o.card); go.type = "button"; go.textContent = window.t ? window.t("Continuer") : "Continuer";
         sr.textContent = o.name; sr.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)";
         stageBox.append(title, hero, sr, go);
         if (big) { el.prepend(rays); requestAnimationFrame(() => rays.classList.add("on")); holo(o.card); }
@@ -262,8 +262,8 @@ html,body{overflow-x:clip}
           blocked.forEach((c) => (c.inert = false)); document.body.style.overflow = overflow; done();
         };
       }
-      timers.push(setTimeout(() => clue("Catégorie", secret ? "? ? ?" : o.category), t[0]));
-      timers.push(setTimeout(() => clue("Rareté", secret ? "Introuvable" : o.label), t[1]));
+      timers.push(setTimeout(() => clue(window.t ? window.t("Catégorie") : "Catégorie", secret ? "? ? ?" : o.category), t[0]));
+      timers.push(setTimeout(() => clue(window.t ? window.t("Rareté") : "Rareté", secret ? (window.t ? window.t("Introuvable") : "Introuvable") : o.label), t[1]));
       if (t[2]) timers.push(setTimeout(() => {
         stageBox.textContent = "";
         const s = h("div", "fx-shadow"); s.append(o.art); stageBox.append(s); vibrate([20, 60, 20]);
