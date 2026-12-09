@@ -2,7 +2,7 @@
 -- Prérequis : quetes.sql, marche.sql, scores_competitive.sql (CSguessr), daily_boosters.sql (CSguessr).
 -- Cette étape reste compatible avec l'ancien site. Une fois le nouveau site en ligne : comptes_final.sql.
 
--- 1. Plafond : 180 jetons gagnés en jouant, par jour -------------------------------------------
+-- 1. Plafond : 600 jetons gagnés en jouant, par jour -------------------------------------------
 create or replace function public.claim_tokens(p_score integer)
 returns integer language plpgsql security definer set search_path = public as $$
 declare
@@ -14,7 +14,7 @@ begin
   select * into p from public.profiles where id = uid for update;
   if p.day <> current_date then p.earned_today := 0; end if;
   g := least(greatest(p_score, 0), 25000) / 1000;
-  g := greatest(least(g, 180 - p.earned_today), 0);   -- plafond : 180 jetons par jour
+  g := greatest(least(g, 600 - p.earned_today), 0);   -- plafond : 600 jetons par jour
   update public.profiles
     set tokens = tokens + g, earned_today = p.earned_today + g, day = current_date
     where id = uid;
