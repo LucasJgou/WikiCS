@@ -34,6 +34,7 @@
       "Cards are submitted by players and checked before they appear in the game. Only your username, your tokens and your collection are stored.",
     "Les noms, logos et marques cités appartiennent à leurs propriétaires respectifs.": "The names, logos and brands mentioned belong to their respective owners.",
     "Jeu associé : ": "Companion game: ",
+    "Projet réalisé dans le cadre du cours d’anglais GameLab à CentraleSupélec.": "Project developed as part of the GameLab English course at CentraleSupélec.",
 
     // ----- Raretés et catégories -----
     "Commune": "Common", "Peu commune": "Uncommon", "Rare": "Rare", "Épique": "Epic", "Légendaire": "Legendary", "Secrète": "Secret",

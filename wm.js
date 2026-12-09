@@ -333,7 +333,7 @@ h1{font-size:1.6rem}
     body.append(h("p", "", tt("Les cartes sont proposées par les joueurs et vérifiées avant d’apparaître dans le jeu. Seuls ton pseudo, tes jetons et ta collection sont enregistrés.")));
     body.append(h("p", "", tt("Les noms, logos et marques cités appartiennent à leurs propriétaires respectifs.")));
     const j = h("p", "", tt("Jeu associé : ")); j.append(ext("CSguessr", "https://lucasjgou.github.io/CSguessr/"));
-    body.append(j, h("p", "", COPYRIGHT()));
+    body.append(j, h("p", "", tt("Projet réalisé dans le cadre du cours d’anglais GameLab à CentraleSupélec.")), h("p", "", COPYRIGHT()));
 
     const close = h("button", "", tt("Fermer")); close.type = "button"; close.style.marginTop = ".8rem"; close.onclick = () => dlg.close();
     body.append(close);
