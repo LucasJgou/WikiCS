@@ -6,6 +6,7 @@
 <title>Salle des marchés – WikiCS</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script src="config.js"></script>
+<script src="i18n.js"></script>
 <script src="wm.js"></script>
 <style>
   .lot{display:flex;flex-direction:column;gap:.4rem;min-width:0}
@@ -71,46 +72,46 @@ const say = (text, good) => { $("msg").style.color = good ? "#7fe0ae" : "#ff8f86
 
 function left(end) {
   let s = Math.max(0, Math.floor((Date.parse(end) - Date.now() - offset) / 1000));
-  if (!s) return "Clôture en cours…";
+  if (!s) return t("Clôture en cours…");
   const d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-  return "Fin dans " + (d ? d + " j " + hh + " h" : hh ? hh + " h " + m + " min" : m + " min " + (s % 60) + " s");
+  return t("Fin dans {t}", { t: d ? t("{d} j {h} h", { d, h: hh }) : hh ? t("{h} h {m} min", { h: hh, m }) : t("{m} min {s} s", { m, s: s % 60 }) });
 }
 
 function lot(a) {
   const box = h("div", "lot"); box.dataset.id = a.id;
   box.append(WM.cardEl(a.card));
-  const sr = h("a", "srch", "🔍 Voir dans ma collection"); sr.href = "collection.html?q=" + encodeURIComponent(a.card.name);
+  const sr = h("a", "srch", t("🔍 Voir dans ma collection")); sr.href = "collection.html?q=" + encodeURIComponent(a.card.name);
   sr.style.cssText = "display:block;text-align:center;font-size:.8rem;margin:.35rem 0 0;opacity:.85";
   if (me) box.append(sr);
   if (me) {
-    const q = mine[a.card.id] || 0, t = h("p", "own " + (q ? "have" : "new"), q ? "Déjà dans ta collection (×" + q + ")" : "✨ Nouvelle dans ta collection !");
-    box.append(t);
+    const q = mine[a.card.id] || 0, tag = h("p", "own " + (q ? "have" : "new"), q ? t("Déjà dans ta collection (×{n})", { n: q }) : t("✨ Nouvelle dans ta collection !"));
+    box.append(tag);
   }
-  const sp = h("p", "", "Vendeur : "); sp.append(h("span", "who", a.is_bot ? "Bot du marché" : a.seller)); box.append(sp);
-  box.append(h("p", a.i_lead ? "lead-me" : "", a.current_bid === null ? "Départ : " + a.start_price + " jetons" : "Enchère : " + a.current_bid + " jetons (" + (a.i_lead ? "tu mènes" : a.bidder) + ")"));
+  const sp = h("p", "", t("Vendeur : ")); sp.append(h("span", "who", a.is_bot ? t("Bot du marché") : a.seller)); box.append(sp);
+  box.append(h("p", a.i_lead ? "lead-me" : "", a.current_bid === null ? t("Départ : {n} jetons", { n: a.start_price }) : t("Enchère : {n} jetons ({w})", { n: a.current_bid, w: a.i_lead ? t("tu mènes") : a.bidder })));
   if (a.status !== "active") {
-    box.append(h("p", "", a.status === "unsold" ? "Invendue : carte rendue." : a.i_lead ? "Remportée !" : "Vendue."));
+    box.append(h("p", "", a.status === "unsold" ? t("Invendue : carte rendue.") : a.i_lead ? t("Remportée !") : t("Vendue.")));
     return box;
   }
   const time = h("p", "time", left(a.ends_at)); time.dataset.end = a.ends_at;
-  box.append(h("p", "", "Pas minimum : " + a.min_increment + (a.anti_snipe ? " · anti-sniping" : "")), time);
+  box.append(h("p", "", t("Pas minimum : {n}", { n: a.min_increment }) + (a.anti_snipe ? t(" · anti-sniping") : "")), time);
   // Annuler sa mise : réservé au meneur, jamais dans les dernières minutes (la base applique la même règle)
   if (a.can_cancel && Date.parse(a.ends_at) - Date.now() - offset > lockMin * 60000) {
-    const u = h("button", "undo" + (sure === a.id ? " sure" : ""), sure === a.id ? "Confirmer ? Tes jetons te sont rendus" : "Annuler ma mise"); u.type = "button";
+    const u = h("button", "undo" + (sure === a.id ? " sure" : ""), sure === a.id ? t("Confirmer ? Tes jetons te sont rendus") : t("Annuler ma mise")); u.type = "button";
     u.onclick = () => {
       if (sure !== a.id) {   // premier clic : demande confirmation (l'état survit au rafraîchissement automatique)
         sure = a.id; clearTimeout(sureTimer); sureTimer = setTimeout(() => { sure = null; draw(); }, 6000); draw(); return;
       }
       sure = null; clearTimeout(sureTimer);
-      act(u, () => rpc("cancel_bid", { p_auction: a.id }), "Mise annulée : tes jetons te sont rendus.");
+      act(u, () => rpc("cancel_bid", { p_auction: a.id }), t("Mise annulée : tes jetons te sont rendus."));
     };
     box.append(u);
   }
   if (me && !a.is_mine) {
-    const f = h("form"), i = h("input"), b = h("button", "", "Enchérir");
-    i.type = "number"; i.min = a.min_next; i.max = 1000000; i.required = true; i.value = a.min_next; i.ariaLabel = "Ta mise pour " + a.card.name; b.type = "submit";
+    const f = h("form"), i = h("input"), b = h("button", "", t("Enchérir"));
+    i.type = "number"; i.min = a.min_next; i.max = 1000000; i.required = true; i.value = a.min_next; i.ariaLabel = t("Ta mise pour {c}", { c: a.card.name }); b.type = "submit";
     f.append(i, b);
-    f.onsubmit = (e) => { e.preventDefault(); act(b, () => rpc("place_bid", { p_auction: a.id, p_amount: Number(i.value) }), "Mise enregistrée."); };
+    f.onsubmit = (e) => { e.preventDefault(); act(b, () => rpc("place_bid", { p_auction: a.id, p_amount: Number(i.value) }), t("Mise enregistrée.")); };
     box.append(f);
   }
   return box;
@@ -124,7 +125,7 @@ function draw() {
   $("open").textContent = ""; $("done").textContent = "";
   open.forEach((a) => $("open").append(lot(a)));
   done.forEach((a) => $("done").append(lot(a)));
-  if (!open.length) $("open").append(h("p", "lead", "Aucune enchère pour le moment."));
+  if (!open.length) $("open").append(h("p", "lead", t("Aucune enchère pour le moment.")));
   $("doneTitle").hidden = !done.length;
   if (keep) { const i = $("open").querySelector('[data-id="' + keep.id + '"] input'); if (i) { i.value = keep.value; i.focus(); } }
 }
@@ -134,9 +135,9 @@ async function load() {
     const r = await rpc("list_auctions");
     if (me && Date.now() - ownedAt > 20000) { ownedAt = Date.now(); mine = await WM.owned().catch(() => mine); }
     offset = Date.parse(r.now) - Date.now(); data = r.auctions; lockMin = r.cancel_lock_min ?? 10;
-    $("fee").textContent = "Taxe prélevée sur la vente : " + r.fee_pct + " %.";
+    $("fee").textContent = t("Taxe prélevée sur la vente : {n} %.", { n: r.fee_pct });
     draw();
-  } catch (e) { say("Marché indisponible : " + why(e)); }
+  } catch (e) { say(t("Marché indisponible : {e}", { e: why(e) })); }
 }
 
 const chosen = () => { const i = $("pick").querySelector("input:checked"); return i ? i.value : ""; };
@@ -148,10 +149,10 @@ async function loadSellable() {
   // Les cartes secrètes ne se vendent pas
   cards.filter((c) => own[c.id] >= 2 && c.rarity !== "secrete").forEach((c) => {
     const l = h("label"), i = h("input"), card = WM.cardEl(c, own[c.id]);
-    i.type = "radio"; i.name = "card"; i.value = c.id; i.checked = String(c.id) === before; i.ariaLabel = c.name + ", " + WM.RAR[c.rarity][0] + ", " + (own[c.id] - 1) + " en trop";
+    i.type = "radio"; i.name = "card"; i.value = c.id; i.checked = String(c.id) === before; i.ariaLabel = t("{c}, {r}, {n} en trop", { c: c.name, r: WM.RAR[c.rarity][0], n: own[c.id] - 1 });
     l.append(i, card); box.append(l);
   });
-  if (!box.children.length) box.append(h("p", "lead", "Aucun doublon disponible."));
+  if (!box.children.length) box.append(h("p", "lead", t("Aucun doublon disponible.")));
   box.scrollTop = scroll;
   $("send").disabled = !chosen();
 }
@@ -167,7 +168,7 @@ async function refresh() {
 
 async function act(button, fn, ok) {
   if (busy) return; busy = true; button.disabled = true; say("");
-  try { await fn(); say(ok, true); } catch (e) { say("Refusé : " + why(e)); }
+  try { await fn(); say(ok, true); } catch (e) { say(t("Refusé : {e}", { e: why(e) })); }
   busy = false; button.disabled = false;
   document.activeElement.blur();
   await refresh();
@@ -176,8 +177,8 @@ async function act(button, fn, ok) {
 $("sell").onsubmit = (e) => {
   e.preventDefault();
   const card = chosen();
-  if (!card) return say("Choisis d’abord une carte.");
-  act($("send"), () => rpc("create_auction", { p_card: card, p_start: Number($("start").value), p_increment: Number($("step").value), p_hours: Number($("hours").value), p_anti_snipe: $("snipe").checked }), "Carte mise aux enchères.");
+  if (!card) return say(t("Choisis d’abord une carte."));
+  act($("send"), () => rpc("create_auction", { p_card: card, p_start: Number($("start").value), p_increment: Number($("step").value), p_hours: Number($("hours").value), p_anti_snipe: $("snipe").checked }), t("Carte mise aux enchères."));
 };
 
 setInterval(() => {
@@ -188,6 +189,7 @@ setInterval(() => {
 }, 1000);
 setInterval(() => { if (!document.hidden && !busy) load(); }, 5000);
 
+onLang(refresh);
 (async () => { await refresh(); if (!me && !WM.user()) $("auth").append(WM.authBox(async () => { $("auth").textContent = ""; await refresh(); })); })();
 </script>
 </body>

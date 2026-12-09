@@ -6,6 +6,7 @@
 <title>Ma collection – WikiCS</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script src="config.js"></script>
+<script src="i18n.js"></script>
 <script src="wm.js"></script>
 </head>
 <body>
@@ -37,7 +38,7 @@ function draw() {
     .sort((a, b) => ORDER.indexOf(a.rarity) - ORDER.indexOf(b.rarity) || a.name.localeCompare(b.name));
   list.forEach((c) => grid.append(WM.cardEl(c, own[c.id])));
   if (!list.length) {
-    const p = h("p", "lead", Object.keys(own).length ? ($("q").value.trim() ? "Aucune carte de ta collection ne correspond à « " + $("q").value.trim() + " »." : "Aucune carte de cette rareté pour l’instant.") : "Tu n’as encore aucune carte. Ouvre un booster pour commencer ta collection !");
+    const p = h("p", "lead", Object.keys(own).length ? ($("q").value.trim() ? t("Aucune carte de ta collection ne correspond à « {q} ».", { q: $("q").value.trim() }) : t("Aucune carte de cette rareté pour l’instant.")) : t("Tu n’as encore aucune carte. Ouvre un booster pour commencer ta collection !"));
     grid.append(p);
   }
 }
@@ -49,16 +50,18 @@ async function init() {
   if (!p) { $("content").hidden = true; $("count").textContent = ""; $("auth").append(WM.authBox(init)); return; }
   own = await WM.owned();
   // Les cartes secrètes n’apparaissent dans le filtre qu’une fois la première découverte
-  $("f").length = 1;
+  const keepF = $("f").value; $("f").length = 1;
   ORDER.filter((k) => k !== "secrete" || cards.some((c) => c.rarity === "secrete" && own[c.id])).forEach((k) => $("f").append(new Option(RAR[k][0], k)));
+  $("f").value = keepF;
   const n = cards.filter((c) => own[c.id]).length;
-  $("count").textContent = n + " carte" + (n > 1 ? "s" : "") + " sur " + cards.length + " découverte" + (n > 1 ? "s" : "") + ".";
+  $("count").textContent = t(n > 1 ? "{n} cartes sur {t} découvertes." : "{n} carte sur {t} découverte.", { n, t: cards.length });
   $("content").hidden = false;
   draw();
 }
 $("f").onchange = draw;
 $("q").oninput = draw;
 $("q").value = new URLSearchParams(location.search).get("q") || "";
+onLang(init);
 init();
 </script>
 </body>

@@ -14,6 +14,7 @@
 <meta name="description" content="Gagne des jetons sur CSguessr, ouvre des boosters et collectionne les cartes du campus de CentraleSupélec.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script src="config.js"></script>
+<script src="i18n.js"></script>
 <script src="wm.js"></script>
 <script src="fx.js"></script>
 <style>
@@ -76,18 +77,20 @@ async function refresh() {
   $("auth").textContent = "";
   $("stage").hidden = !p;
   if (!p) {
-    if (WM.user()) $("auth").append(h("p", "note", "Ce compte n’a pas de profil de joueur (compte admin ?). Clique sur Quitter, puis crée un compte avec un pseudo."));
+    if (WM.user()) $("auth").append(h("p", "note", t("Ce compte n’a pas de profil de joueur (compte admin ?). Clique sur Quitter, puis crée un compte avec un pseudo.")));
     else $("auth").append(WM.authBox(refresh));
     return;
   }
   const cards = await WM.loadCards();
   $("pack").disabled = (!free && p.tokens < WM.COST) || !cards.length;
-  $("pack").querySelector("small").textContent = free ? "Booster offert · " + free + " en réserve" : "Booster · " + WM.COST + " jetons";
-  $("bal").textContent = !cards.length ? "Aucune carte n’a encore été validée. Reviens bientôt !"
-    : free ? "Booster offert ! Tu as " + p.tokens + " jetons."
-    : p.tokens < WM.COST ? "Il te manque " + (WM.COST - p.tokens) + " jetons : gagne-en en jouant à CSguessr."
-    : "Tu as " + p.tokens + " jetons.";
+  $("pack").querySelector("small").textContent = free ? t("Booster offert · {n} en réserve", { n: free }) : t("Booster · {n} jetons", { n: WM.COST });
+  $("bal").textContent = !cards.length ? t("Aucune carte n’a encore été validée. Reviens bientôt !")
+    : free ? t("Booster offert ! Tu as {n} jetons.", { n: p.tokens })
+    : p.tokens < WM.COST ? t("Il te manque {n} jetons : gagne-en en jouant à CSguessr.", { n: WM.COST - p.tokens })
+    : t("Tu as {n} jetons.", { n: p.tokens });
 }
+
+const countText = () => { const c = hand[idx]; return c.rarity === "secrete" ? t("✨ Carte secrète ! ✨") : c.rarity === "legendaire" ? t("⭐ Carte légendaire ! ⭐ ({i} / {n})", { i: idx + 1, n: hand.length }) : (idx + 1) + " / " + hand.length; };
 
 // Une carte à la fois, de la moins rare à la plus rare : la meilleure arrive en dernier
 function showCard() {
@@ -97,11 +100,11 @@ function showCard() {
   const walk = !!FX && !FX.reduced() && (top || c.rarity === "epique");   // grande entrée en scène
   const f = h("div", "flip" + (["epique", "legendaire", "secrete"].includes(c.rarity) ? " big" : ""));
   const front = h("div", "front"); front.append(WM.cardEl(c));
-  if (!before[c.id] && !seen[c.id]) front.append(h("i", "new", "Nouvelle"));
+  if (!before[c.id] && !seen[c.id]) front.append(h("i", "new", t("Nouvelle")));
   seen[c.id] = 1;
   f.append(h("div", "back", "?"), front);
   $("slot").textContent = ""; $("slot").append(f);
-  $("count").textContent = c.rarity === "secrete" ? "✨ Carte secrète ! ✨" : c.rarity === "legendaire" ? "⭐ Carte légendaire ! ⭐ (" + (idx + 1) + " / " + hand.length + ")" : (idx + 1) + " / " + hand.length;
+  $("count").textContent = countText();
   $("count").classList.toggle("legend", top);
   $("next").hidden = last; $("again").hidden = true;
   $("next").disabled = true;
@@ -119,7 +122,7 @@ function showCard() {
     const ms = FX.walkoutTime(c.rarity);
     WM.sound.play(c.rarity, ms);   // musique : seulement pour les cartes légendaires et secrètes
     FX.walkout({
-      rarity: c.rarity, color: WM.RAR[c.rarity][1], label: WM.RAR[c.rarity][0], category: WM.CATS[c.category] || "Carte",
+      rarity: c.rarity, color: WM.RAR[c.rarity][1], label: WM.RAR[c.rarity][0], category: WM.CATS[c.category] || t("Carte"),
       card: WM.cardEl(c), art: WM.cardEl(c).querySelector(".art"), name: c.name,
       onSkip: () => { WM.sound.stop(); WM.sound.play(c.rarity, 60); }
     }).then(() => { $("count").style.visibility = ""; flip(true); });
@@ -135,7 +138,7 @@ function showCard() {
 function showRecap() {
   const box = $("recap"), grid = h("div", "grid");
   hand.slice().reverse().forEach((c) => grid.append(WM.cardEl(c)));
-  box.textContent = ""; box.append(h("h2", "", "Ton booster"), grid); box.hidden = false;
+  box.textContent = ""; box.append(h("h2", "", t("Ton booster")), grid); box.hidden = false;
 }
 
 $("pack").onclick = async () => {
@@ -155,7 +158,7 @@ $("pack").onclick = async () => {
     $("intro").hidden = true; $("pack").hidden = true; $("bal").hidden = true; $("slot").hidden = false;
     showCard();
   } catch (e) {
-    $("msg").textContent = /jetons/.test(e.message) ? "Pas assez de jetons : gagne-en en jouant à CSguessr." : "Erreur : " + e.message;
+    $("msg").textContent = /jetons/.test(e.message) ? t("Pas assez de jetons : gagne-en en jouant à CSguessr.") : t("Erreur : {e}", { e: e.message });
   }
   $("pack").classList.remove("shake"); if (FX) FX.packReset($("pack"));
   busy = false;
@@ -172,6 +175,10 @@ $("again").onclick = () => {
   $("slot").hidden = true; $("slot").textContent = ""; $("count").textContent = "";
   $("again").hidden = true; $("pack").hidden = false; $("bal").hidden = false; $("pack").focus();
 };
+onLang(() => {   // changement de langue : on rafraîchit les textes sans relancer l'animation en cours
+  refresh();
+  if (hand.length && !$("slot").hidden) { $("count").textContent = countText(); if (!$("recap").hidden) showRecap(); }
+});
 refresh();
 </script>
 </body>
