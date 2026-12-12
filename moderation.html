@@ -13,6 +13,9 @@
   dialog{background:var(--ink);color:var(--paper);border:1px solid var(--line);border-radius:14px;padding:1rem;width:min(440px,94vw)}
   dialog::backdrop{background:rgba(0,0,0,.65)}
   dialog .box{padding:0;background:none;max-width:none}
+  /* Chaque carte + ses boutons forment un bloc : la carte (height:100% dans wm.js) ne doit plus déborder sur les boutons */
+  #list > div{display:flex;flex-direction:column}
+  #list .wc{height:auto;flex:1 1 auto}
 </style>
 </head>
 <body>
@@ -29,6 +32,7 @@
       <button id="out" class="ghost" type="button">Se déconnecter</button>
     </div>
     <div class="grid" id="list"></div>
+    <p style="text-align:center;margin-top:1rem"><button id="more" class="ghost" type="button" hidden>Charger plus de cartes</button></p>
   </section>
 </main>
 <script>
@@ -46,14 +50,40 @@ $("tabA").onclick = () => setView("approved");
 let timer; $("q").oninput = () => { clearTimeout(timer); timer = setTimeout(load, 300); };
 $("out").onclick = () => { try { localStorage.removeItem("wm_s"); } catch {} location.reload(); };
 
-async function load() {
-  $("list").textContent = ""; $("msg").style.color = ""; $("msg").textContent = "Chargement…";
+const PAGE = 60;
+let offset = 0, total = null;
+let gen = 0;   // ignore les réponses d'une recherche déjà remplacée par une autre
+
+// reset = true : repart du début ; false : ajoute la page suivante
+async function load(reset = true) {
+  const my = ++gen;
+  if (reset) { $("list").textContent = ""; offset = 0; total = null; $("more").hidden = true; $("msg").style.color = ""; $("msg").textContent = "Chargement…"; }
+  $("more").disabled = true;
   try {
     const term = $("q").value.trim().replace(/[*,()%]/g, "");
-    const rows = await WM.json("/rest/v1/cards?select=*&approved=eq." + (view === "approved") + (term ? "&name=ilike.*" + encodeURIComponent(term) + "*" : "") + "&order=created_at.asc,name.asc&limit=60");
-    $("msg").textContent = rows.length === 60 ? "60 premières cartes affichées : utilise la recherche pour trouver les autres." : rows.length ? "" : "Aucune carte trouvée.";
+    const r = await WM.api("/rest/v1/cards?select=*&approved=eq." + (view === "approved") + (term ? "&name=ilike.*" + encodeURIComponent(term) + "*" : "") + "&order=created_at.asc,name.asc,id.asc&limit=" + PAGE + "&offset=" + offset, { headers: { Prefer: "count=exact" } });
+    if (!r.ok) throw new Error("HTTP " + r.status + " " + (await r.text()).slice(0, 160));
+    const n = parseInt((r.headers.get("Content-Range") || "").split("/")[1], 10);
+    const rows = await r.json();
+    if (my !== gen) return;
+    if (!isNaN(n)) total = n;
     rows.forEach(add);
-  } catch (e) { $("msg").textContent = "Chargement impossible : " + e.message; }
+    offset += rows.length;
+    const shown = $("list").children.length;
+    $("msg").style.color = "";
+    $("msg").textContent = shown ? shown + (total !== null ? " / " + total : "") + (view === "approved" ? " carte(s) validée(s)" : " carte(s) en attente") : "Aucune carte trouvée.";
+    $("more").hidden = !rows.length || (total !== null ? offset >= total : rows.length < PAGE);
+  } catch (e) { if (my === gen) $("msg").textContent = "Chargement impossible : " + e.message; }
+  finally { $("more").disabled = false; }
+}
+$("more").onclick = () => load(false);
+// Une carte quitte la liste (validée, refusée ou supprimée) : on garde la position et on met les compteurs à jour
+function gone(w) {
+  w.remove(); offset = Math.max(0, offset - 1); if (total !== null) total = Math.max(0, total - 1);
+  const shown = $("list").children.length;
+  $("msg").style.color = "";
+  $("msg").textContent = shown ? shown + (total !== null ? " / " + total : "") + (view === "approved" ? " carte(s) validée(s)" : " carte(s) en attente") : "Aucune carte trouvée.";
+  if (!shown && !$("more").hidden) load();
 }
 
 function add(c) {
@@ -78,7 +108,7 @@ function add(c) {
     const r = await WM.json("/rest/v1/cards?id=eq." + c.id, { method: "DELETE", headers: { Prefer: "return=representation" } });
     if (!r.length) throw new Error("aucune ligne supprimée");
     if (c.path) await WM.api("/storage/v1/object/cards/" + encodeURIComponent(c.path), { method: "DELETE" });
-    w.remove();
+    gone(w);
   };
   // Enregistre les champs, et remplace la photo si une nouvelle a été choisie
   const save = async (extra) => {
@@ -99,7 +129,7 @@ function add(c) {
   det.append(h("h2", "", c.name), form, close);
 
   acts.append(btn("Modifier", "ghost", () => det.showModal()));
-  if (view === "pending") acts.append(btn("Valider", "good", async () => { await save({ approved: true }); await load(); }), btn("Refuser", "bad", del));
+  if (view === "pending") acts.append(btn("Valider", "good", async () => { await save({ approved: true }); gone(w); }), btn("Refuser", "bad", del));
   else acts.append(btn("Retirer du jeu", "bad", del));
 
   w.append(WM.cardEl(c), acts, det);
