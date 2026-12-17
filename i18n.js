@@ -5,6 +5,9 @@
 (() => {
   const EN = {
     // ----- Barre du haut, pied de page, comptes -----
+    "Ouvrir 10 boosters · {n} jetons": "Open 10 boosters · {n} tokens", "Ouvrir 10 boosters offerts": "Open 10 free boosters",
+    "Aller à la dernière carte": "Skip to the last card", "Tes {n} boosters": "Your {n} boosters",
+    "Seuls certains boosters ont pu être ouverts : {e}": "Only some boosters could be opened: {e}",
     "Booster": "Booster", "Collection": "Collection", "Marché": "Market", "Quêtes": "Quests", "Proposer une carte": "Submit a card",
     "Crédits": "Credits", "Fermer": "Close", "Quitter": "Log out", "Changer de pseudo": "Change username",
     "Navigation principale": "Main navigation", "Aller au contenu": "Skip to content", "Langue": "Language",
