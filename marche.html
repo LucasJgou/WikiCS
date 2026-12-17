@@ -147,7 +147,9 @@ async function loadSellable() {
   const [own, cards] = [await WM.owned(), await WM.loadCards()], box = $("pick"), before = chosen(), scroll = box.scrollTop;
   box.textContent = "";
   // Les cartes secrètes ne se vendent pas
-  cards.filter((c) => own[c.id] >= 2 && c.rarity !== "secrete").forEach((c) => {
+  cards.filter((c) => own[c.id] >= 2 && c.rarity !== "secrete")
+    .sort((a, b) => WM.ORDER.indexOf(a.rarity) - WM.ORDER.indexOf(b.rarity) || String(a.name).localeCompare(String(b.name)))   // de la plus rare à la moins rare
+    .forEach((c) => {
     const l = h("label"), i = h("input"), card = WM.cardEl(c, own[c.id]);
     i.type = "radio"; i.name = "card"; i.value = c.id; i.checked = String(c.id) === before; i.ariaLabel = t("{c}, {r}, {n} en trop", { c: c.name, r: WM.RAR[c.rarity][0], n: own[c.id] - 1 });
     l.append(i, card); box.append(l);

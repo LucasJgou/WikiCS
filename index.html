@@ -19,7 +19,8 @@
 <script src="fx.js"></script>
 <style>
   .pack{margin:.5rem auto;height:260px}
-  .pack[hidden]{display:none}
+  .pack[hidden],#ten[hidden]{display:none}
+  #ten{margin:.2rem auto}
   .slot{width:min(240px,100%);margin:.5rem auto}
   .slot .flip{min-height:340px}
   .acts.center button{min-width:min(100%,240px)}
@@ -45,11 +46,13 @@
   <div id="auth"></div>
   <section id="stage" hidden>
     <button class="pack" id="pack" type="button">WikiCS<small>Booster · 15 jetons</small></button>
+    <div class="acts center"><button id="ten" type="button"></button></div>
     <p class="count" id="bal"></p>
     <div class="slot" id="slot" hidden></div>
     <p class="count" id="count" aria-live="polite"></p>
     <div class="acts center">
       <button id="next" type="button" hidden>Suivant</button>
+      <button id="last" type="button" hidden>Aller à la dernière carte</button>
       <button id="again" type="button" hidden>Ouvrir un autre booster</button>
     </div>
     <div id="recap" hidden></div>
@@ -59,7 +62,7 @@
 <script>
 const $ = (id) => document.getElementById(id), { h, ORDER } = WM;
 let free = 0;   // boosters offerts par la récompense journalière
-let busy = false, hand = [], idx = 0, before = {}, seen = {};
+let opened = 1, busy = false, hand = [], idx = 0, before = {}, seen = {};
 const SUSPENSE = { secrete: 2200, commune: 250, peu_commune: 350, rare: 700, epique: 1100, legendaire: 1900 };
 const FX = typeof WMFX !== "undefined" ? WMFX : null;   // effets visuels (fx.js) : la page marche aussi sans
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -83,6 +86,9 @@ async function refresh() {
   }
   const cards = await WM.loadCards();
   $("pack").disabled = (!free && p.tokens < WM.COST) || !cards.length;
+  const nTen = 10, tenCost = Math.max(0, nTen - free) * WM.COST, canTen = !!cards.length && p.tokens >= tenCost;
+  $("ten").disabled = !canTen;
+  $("ten").textContent = tenCost ? t("Ouvrir 10 boosters · {n} jetons", { n: tenCost }) : t("Ouvrir 10 boosters offerts");
   $("pack").querySelector("small").textContent = free ? t("Booster offert · {n} en réserve", { n: free }) : t("Booster · {n} jetons", { n: WM.COST });
   $("bal").textContent = !cards.length ? t("Aucune carte n’a encore été validée. Reviens bientôt !")
     : free ? t("Booster offert ! Tu as {n} jetons.", { n: p.tokens })
@@ -93,7 +99,9 @@ async function refresh() {
 const countText = () => { const c = hand[idx]; return c.rarity === "secrete" ? t("✨ Carte secrète ! ✨") : c.rarity === "legendaire" ? t("⭐ Carte légendaire ! ⭐ ({i} / {n})", { i: idx + 1, n: hand.length }) : (idx + 1) + " / " + hand.length; };
 
 // Une carte à la fois, de la moins rare à la plus rare : la meilleure arrive en dernier
+let tok = 0;   // numéro de la carte affichée : les animations d'une carte sautée ne doivent plus agir
 function showCard() {
+  const my = ++tok;
   WM.sound.stop();
   if (FX) FX.clear();
   const c = hand[idx], last = idx === hand.length - 1, top = c.rarity === "legendaire" || c.rarity === "secrete";
@@ -106,12 +114,14 @@ function showCard() {
   $("slot").textContent = ""; $("slot").append(f);
   $("count").textContent = countText();
   $("count").classList.toggle("legend", top);
-  $("next").hidden = last; $("again").hidden = true;
+  $("next").hidden = last; $("last").hidden = last; $("again").hidden = true;
   $("next").disabled = true;
   const flip = (quiet) => {
+    if (my !== tok) return;
     f.classList.add("on");
     if (FX) FX.reveal(f, c.rarity, WM.RAR[c.rarity][1], quiet);
     setTimeout(() => {
+      if (my !== tok) return;
       $("next").disabled = false;
       if (!last) return $("next").focus();
       $("again").hidden = false; $("again").focus(); showRecap();
@@ -125,7 +135,7 @@ function showCard() {
       rarity: c.rarity, color: WM.RAR[c.rarity][1], label: WM.RAR[c.rarity][0], category: WM.CATS[c.category] || t("Carte"),
       card: WM.cardEl(c), art: WM.cardEl(c).querySelector(".art"), name: c.name,
       onSkip: () => { WM.sound.stop(); WM.sound.play(c.rarity, 60); }
-    }).then(() => { $("count").style.visibility = ""; flip(true); });
+    }).then(() => { if (my !== tok) return; $("count").style.visibility = ""; flip(true); });
   } else {
     $("count").style.visibility = "";
     WM.sound.play(c.rarity, SUSPENSE[c.rarity]);
@@ -138,24 +148,35 @@ function showCard() {
 function showRecap() {
   const box = $("recap"), grid = h("div", "grid");
   hand.slice().reverse().forEach((c) => grid.append(WM.cardEl(c)));
-  box.textContent = ""; box.append(h("h2", "", t("Ton booster")), grid); box.hidden = false;
+  box.textContent = ""; box.append(h("h2", "", opened > 1 ? t("Tes {n} boosters", { n: opened }) : t("Ton booster")), grid); box.hidden = false;
 }
 
-$("pack").onclick = async () => {
+// Ouvre `count` boosters d'affilée (1 ou 10). Les cartes sont toutes réunies, triées de la moins rare à la plus rare :
+// la meilleure arrive en dernier, et c'est sa couleur que prend le booster quand il s'ouvre.
+async function openPacks(count) {
   WM.sound.unlock();   // le son doit être débloqué pendant le clic
-  if (busy) return; busy = true; $("msg").textContent = "";
+  if (busy) return; busy = true; $("msg").textContent = ""; $("ten").disabled = true;
   try {
     before = await WM.owned(); seen = {};
     if (FX) FX.packCharge($("pack"), "#f0b429"); else $("pack").classList.add("shake");
-    const [got] = await Promise.all([free ? WM.openFree() : WM.open(), wait(FX ? 1500 : 900)]);
-    hand = got.slice().sort((a, b) => ORDER.indexOf(b.rarity) - ORDER.indexOf(a.rarity));
+    const all = []; let stop = null, done = 0;
+    const work = (async () => {
+      for (let k = 0; k < count; k++) {
+        try { all.push(...(free > 0 ? (free--, await WM.openFree()) : await WM.open())); done++; }
+        catch (e) { if (!all.length) throw e; stop = e; break; }   // plus assez de jetons en route : on garde ceux déjà ouverts
+      }
+    })();
+    await Promise.all([work, wait(FX ? 1500 : 900)]);
+    hand = all.slice().sort((a, b) => ORDER.indexOf(b.rarity) - ORDER.indexOf(a.rarity));
+    opened = done;
     idx = 0;
+    if (stop) $("msg").textContent = t("Seuls certains boosters ont pu être ouverts : {e}", { e: stop.message });
     if (FX) {   // la lumière qui sort du paquet annonce la meilleure carte
       const best = hand[hand.length - 1].rarity;
       FX.packTear($("pack"), WM.RAR[best][1], best === "legendaire" || best === "secrete");
       await wait(600);
     }
-    $("intro").hidden = true; $("pack").hidden = true; $("bal").hidden = true; $("slot").hidden = false;
+    $("intro").hidden = true; $("pack").hidden = true; $("ten").hidden = true; $("bal").hidden = true; $("slot").hidden = false;
     showCard();
   } catch (e) {
     $("msg").textContent = /jetons/.test(e.message) ? t("Pas assez de jetons : gagne-en en jouant à CSguessr.") : t("Erreur : {e}", { e: e.message });
@@ -163,8 +184,11 @@ $("pack").onclick = async () => {
   $("pack").classList.remove("shake"); if (FX) FX.packReset($("pack"));
   busy = false;
   refresh();
-};
+}
+$("pack").onclick = () => openPacks(1);
+$("ten").onclick = () => openPacks(10);
 
+$("last").onclick = () => { if (idx < hand.length - 1 && !busy) { idx = hand.length - 1; showCard(); } };   // saute directement à la meilleure carte
 $("next").onclick = () => { if (idx < hand.length - 1) { idx++; showCard(); } };
 $("slot").onclick = () => { if (!$("next").hidden && !$("next").disabled) $("next").click(); };
 $("again").onclick = () => {
@@ -173,7 +197,7 @@ $("again").onclick = () => {
   $("count").classList.remove("legend");
   $("recap").hidden = true; $("recap").textContent = "";
   $("slot").hidden = true; $("slot").textContent = ""; $("count").textContent = "";
-  $("again").hidden = true; $("pack").hidden = false; $("bal").hidden = false; $("pack").focus();
+  $("again").hidden = true; $("last").hidden = true; $("pack").hidden = false; $("ten").hidden = false; $("bal").hidden = false; $("pack").focus();
 };
 onLang(() => {   // changement de langue : on rafraîchit les textes sans relancer l'animation en cours
   refresh();
