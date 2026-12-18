@@ -291,7 +291,8 @@ h1{font-size:1.6rem}
   const TEAM = [
     ["Lucas Jégou", "Cofondateur", "https://www.linkedin.com/in/lucas-j%C3%A9gou-27ba2831a/"],
     ["Roman Joly", "Cofondateur", "https://www.linkedin.com/in/roman-joly-0a357444b/"],
-    ["Maxime Maygnan", "Cofondateur", "https://www.linkedin.com/in/maxime-maygnan-412047436/"]
+    ["Maxime Maygnan", "Cofondateur", "https://www.linkedin.com/in/maxime-maygnan-412047436/"],
+    ["Nathanael Delagrange", "Contributeur", "https://www.linkedin.com/in/nathanael-delagrange?utm_source=share_via&utm_content=profile&utm_medium=member_ios"]
   ];
   const TOOLS = [
     ["Claude (Anthropic)", "Écriture du code du jeu", "https://claude.ai"],
