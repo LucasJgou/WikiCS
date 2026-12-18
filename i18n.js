@@ -25,7 +25,7 @@
       "3 to 16 letters, digits or _. Your username is unique and is also your login: you can change it once every 30 days.",
 
     // ----- Crédits -----
-    "Cofondateur": "Co-founder",
+    "Cofondateur": "Co-founder", "Contributeur": "Contributor",
     "Écriture du code du jeu": "Wrote the game code", "Graphismes et visuels": "Graphics and visuals",
     "Comptes, base de données et stockage des images": "Accounts, database and image storage", "Hébergement du site": "Website hosting",
     "Police Bricolage Grotesque (licence SIL Open Font License)": "Bricolage Grotesque font (SIL Open Font License)",
