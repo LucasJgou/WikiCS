@@ -20,6 +20,12 @@
   .quest .ico{font-size:2rem;text-align:center}
   .quest p{margin:0;font-size:.9rem;color:#c3cec9}
   .quest progress{width:100%;accent-color:var(--signal)}
+  .steps{list-style:none;margin:.45rem 0 .2rem;padding:0;display:flex;flex-wrap:wrap;gap:.35rem}
+  .steps li{font-size:.78rem;padding:.12rem .55rem;border-radius:99px;background:rgba(255,255,255,.08);color:#c3cec9}
+  .steps li.got{background:#1f5a3a;color:#d9ffe9}
+  .steps li.now{outline:2px solid var(--signal)}
+  .steps li:last-child::before{content:"🏅 "}
+  @media (max-width:560px){.quest{grid-template-columns:3.4rem minmax(0,1fr)}.quest>:last-child{grid-column:1/-1;justify-self:stretch;text-align:center}.quest>:last-child:is(button){width:100%}}
   /* Défis Hardcore */
   .hc-zone{margin-top:2rem;padding:1.1rem;border-radius:14px;border:1px solid #5b1a10;background:linear-gradient(180deg,#1d0a06,#0d0807)}
   .hc-zone h2{margin-top:0;font-style:italic;background:linear-gradient(100deg,#ff2d00,#ff7a00 35%,#ffd23a 50%,#ff7a00 65%,#ff2d00);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 5px rgba(255,80,0,.6));animation:hcfire 2.2s ease-in-out infinite alternate}
@@ -49,13 +55,13 @@
   <p class="msg" id="msg" role="status" aria-live="polite"></p>
   <div id="content" hidden>
     <h2>Mes icônes</h2>
-    <p class="lead">Tout le monde commence avec l’icône par défaut. Chaque quête terminée débloque une icône, d’autant plus rare et brillante que la quête est difficile : Bronze, Argent, Or, puis Légendaire. Clique sur une icône obtenue pour l’afficher à côté de ton pseudo.</p>
+    <p class="lead">Tout le monde commence avec l’icône par défaut. Chaque quête a trois paliers : les deux premiers rapportent des jetons, le dernier débloque une icône, d’autant plus rare et brillante que la quête est difficile (Bronze, Argent, Or, puis Légendaire). Clique sur une icône obtenue pour l’afficher à côté de ton pseudo.</p>
     <div class="icons" id="icons"></div>
     <h2>Quêtes</h2>
     <div id="list"></div>
     <section class="hc-zone" aria-labelledby="hcTitle">
       <h2 id="hcTitle">Défis Hardcore</h2>
-      <p class="lead">Cinq défis presque impossibles sur CSguessr. Chaque défi réussi te donne un titre en flammes à côté de ton pseudo. Réussis les cinq pour obtenir le titre ultime.</p>
+      <p class="lead">Six défis presque impossibles sur CSguessr. Chaque défi réussi te donne un titre en flammes à côté de ton pseudo. Réussis les six pour obtenir le titre ultime.</p>
       <button class="hc-go" id="hcGo" type="button">🔥 Entrer dans la zone Hardcore</button>
     </section>
   </div>
@@ -67,7 +73,7 @@
     <p style="color:#9a8f84;margin:0">Ces défis ne sont pas faits pour être gagnés. Presque personne n’y arrivera.</p>
     <ul>
       <li>Un seul point sous le seuil et la tentative est perdue. Il faut tout recommencer.</li>
-      <li>Les seuils vont de <strong>2 mètres à 1 centimètre</strong> près.</li>
+      <li>Les seuils sont de l’ordre de <strong>2 à 3 mètres</strong> près.</li>
       <li><strong>Son :</strong> ambiance angoissante, avec des battements graves. Baisse le volume si besoin.</li>
       <li><strong>Lumière :</strong> l’écran pulse en rouge dans les dernières secondes. À éviter en cas de sensibilité aux effets lumineux.</li>
     </ul>
@@ -104,12 +110,19 @@ function draw(quests) {
     $("icons").append(b);
 
     const row = h("div", "quest"), mid = h("div"), bar = h("progress");
+    const tiers = q.tiers || [], next = tiers.find((x) => !x.claimed), last = next && next.n === tiers.length;
     bar.max = q.target; bar.value = q.progress;
     const tag = h("span", "tier " + q.tier, t(TIER[q.tier] || "")); const head = h("strong", "", t(q.title)); head.append(tag);
-    mid.append(head, h("p", "", t("{d} · {n} jetons", { d: t(q.description), n: q.reward })), bar, h("p", "", q.progress + " / " + q.target));
+    const steps = h("ol", "steps");
+    tiers.forEach((x) => {
+      const what = x.n === tiers.length && !x.reward ? t("l’icône") : t("{n} jetons", { n: x.reward });
+      const li = h("li", (x.claimed ? "got " : "") + (next && next.n === x.n ? "now" : ""), (x.claimed ? "✓ " : "") + t("Palier {n} : {x} → {r}", { n: x.n, x: x.target, r: what }));
+      steps.append(li);
+    });
+    mid.append(head, h("p", "", t(q.description)), steps, bar, h("p", "", q.progress + " / " + q.target));
     let end;
     if (q.claimed) end = h("span", "", t("✓ Obtenue"));
-    else { end = h("button", "", t("Réclamer")); end.type = "button"; end.disabled = !q.done; end.onclick = () => act(() => rpc("claim_quest", { p_quest: q.id })); }
+    else { end = h("button", "", last ? t("Réclamer l’icône") : t("Réclamer le palier {n}", { n: q.next_tier || 1 })); end.type = "button"; end.disabled = !q.done; end.onclick = () => act(() => rpc("claim_quest", { p_quest: q.id })); }
     const ico = h("span", "ico"); ico.append(badge(q.icon, q.tier)); row.append(ico, mid, end);
     $("list").append(row);
   });
