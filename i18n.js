@@ -105,10 +105,14 @@
 
     // ----- Quêtes -----
     "Quêtes – WikiCS": "Quests – WikiCS", "Quêtes et icônes": "Quests and icons", "Mes icônes": "My icons",
-    "Tout le monde commence avec l’icône par défaut. Chaque quête terminée débloque une icône, d’autant plus rare et brillante que la quête est difficile : Bronze, Argent, Or, puis Légendaire. Clique sur une icône obtenue pour l’afficher à côté de ton pseudo.":
-      "Everyone starts with the default icon. Each completed quest unlocks an icon, rarer and shinier the harder the quest: Bronze, Silver, Gold, then Legendary. Click an icon you own to show it next to your username.",
+    "Tout le monde commence avec l’icône par défaut. Chaque quête a trois paliers : les deux premiers rapportent des jetons, le dernier débloque une icône, d’autant plus rare et brillante que la quête est difficile (Bronze, Argent, Or, puis Légendaire). Clique sur une icône obtenue pour l’afficher à côté de ton pseudo.":
+      "Everyone starts with the default icon. Each quest has three tiers: the first two give tokens, the last unlocks an icon, rarer and shinier the harder the quest (Bronze, Silver, Gold, then Legendary). Click an icon you own to show it next to your username.",
     "Bronze": "Bronze", "Argent": "Silver", "Or": "Gold", "Icône par défaut": "Default icon", "{t} (verrouillée)": "{t} (locked)",
+    // paliers : nouvelles descriptions
+    "Terminer des parties multijoueur": "Finish multiplayer games", "Terminer plusieurs parties dans la même journée": "Finish several games in the same day", "Jouer plusieurs jours de suite": "Play several days in a row", "Enchaîner des parties (solo ou compétitif) à plus de 23 000 points": "Chain games (solo or competitive) above 23,000 points", "Faire plus de 24 000 points sur des parties solo ou compétitives": "Score more than 24,000 points in solo or competitive games", "Finir 1er du classement compétitif de plusieurs semaines": "Finish 1st in the competitive leaderboard over several weeks", "Communes": "Commons", "Posséder des cartes Communes différentes": "Own different Common cards", "Peu communes": "Uncommons", "Posséder des cartes Peu communes différentes": "Own different Uncommon cards", "Rares": "Rares", "Posséder des cartes Rares différentes": "Own different Rare cards", "Épiques": "Epics", "Posséder des cartes Épiques différentes": "Own different Epic cards", "Légendaires": "Legendaries", "Posséder des cartes Légendaires différentes": "Own different Legendary cards", "Secrètes": "Secrets", "Posséder des cartes Secrètes": "Own Secret cards",
     "{d} · {n} jetons": "{d} · {n} tokens", "✓ Obtenue": "✓ Obtained", "Réclamer": "Claim",
+    "{n} jetons": "{n} tokens", "l’icône": "the icon", "Palier {n} : {x} → {r}": "Tier {n}: {x} → {r}",
+    "Réclamer le palier {n}": "Claim tier {n}", "Réclamer l’icône": "Claim the icon",
     "Quêtes indisponibles : {e}": "Quests unavailable: {e}",
     "Collectionneur": "Collector", "Posséder une carte de chaque rareté, de Commune à Légendaire": "Own one card of each rarity, from Common to Legendary",
     "Champion": "Champion", "Finir 1er du classement compétitif d’une semaine": "Finish 1st in a week’s competitive leaderboard",
