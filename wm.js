@@ -38,6 +38,17 @@ h1{font-size:1.9rem;font-weight:800;margin:.8rem 0 .25rem}
 .top nav .alert-dot[hidden]{display:none}
 .top nav .alert-dot{display:inline-flex;align-items:center;justify-content:center;min-width:1.25rem;height:1.25rem;margin-left:.4rem;padding:0 .3rem;border-radius:999px;background:#e5484d;color:#fff;font-size:.75rem;font-weight:800}
 .top nav a.play::after{content:"→";margin-left:.4rem}
+.acct{position:relative}
+.acct-btn{cursor:pointer;color:var(--paper);gap:.5rem;font:inherit;font-weight:700}
+.acct-btn:hover{background:rgba(255,255,255,.14)}
+.acct-btn .caret{font-size:.8em;opacity:.8}
+.acct-menu{position:absolute;right:0;top:calc(100% + .4rem);z-index:200;min-width:230px;display:flex;flex-direction:column;gap:.15rem;padding:.4rem;background:var(--ink);border:1px solid rgba(245,246,242,.25);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.acct-menu[hidden]{display:none}
+.acct-menu button{display:block;width:100%;min-height:44px;text-align:left;background:none;border:0;border-radius:10px;padding:.5rem .8rem;color:var(--paper);font:inherit;font-weight:700;cursor:pointer}
+.acct-menu button:hover,.acct-menu button:focus-visible{background:rgba(255,255,255,.12)}
+.acct-menu button.danger{color:#ff9a92;border-top:1px solid rgba(245,246,242,.15);border-radius:0 0 10px 10px;margin-top:.2rem}
+@media (max-width:560px){.acct-menu{left:0;right:auto;min-width:min(260px,calc(100vw - 32px))}}
+.acct-lang{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.4rem .8rem;color:#9fb0aa;font-weight:700}
 .top .who{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 .top .who button{min-height:44px;padding:.5rem 1rem}
 .pill{display:inline-flex;align-items:center;min-height:44px;background:rgba(16,37,45,.85);border:1px solid rgba(245,246,242,.35);border-radius:999px;padding:0 1rem;font-weight:700}
@@ -127,7 +138,7 @@ h1{font-size:1.6rem}
   let S = null; try { S = JSON.parse(localStorage.getItem("wm_s")); } catch {}
   const save = (s) => { S = s; try { s ? localStorage.setItem("wm_s", JSON.stringify(s)) : localStorage.removeItem("wm_s"); } catch {} };
   const mail = (id) => id.includes("@") ? id.trim() : id.trim().toLowerCase() + "@users.wikimaster.app";
-  const keep = (j) => { cards = null; save({ token: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000 - 60000, id: j.user.id, email: j.user.email }); };
+  const keep = (j) => { try { sessionStorage.removeItem("wm_susp"); } catch {} cards = null; save({ token: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000 - 60000, id: j.user.id, email: j.user.email }); };
 
   async function auth(path, body) {
     const r = await fetch(root + "/auth/v1/" + path, { method: "POST", headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -161,7 +172,7 @@ h1{font-size:1.6rem}
     if (!r.ok) {
       let t = ""; try { t = (await r.text()).slice(0, 160); } catch {}
       if (S && /compte suspendu/.test(t)) {   // le compte a été banni pendant la session : déconnexion, et message sur l'écran de connexion
-        try { sessionStorage.setItem("wm_susp", "1"); } catch {}
+        try { sessionStorage.setItem("wm_susp", String(Date.now())); } catch {}
         save(null); location.reload();
       }
       throw new Error("HTTP " + r.status + " " + t);
@@ -181,7 +192,7 @@ h1{font-size:1.6rem}
 
   function authBox(done, admin) {
     const f = h("form", "box"), id = h("input"), pw = h("input"), msg = h("p", "msg");
-    try { if (sessionStorage.getItem("wm_susp")) { sessionStorage.removeItem("wm_susp"); msg.textContent = tt("Ce compte est suspendu."); } } catch {}
+    try { if (Date.now() - Number(sessionStorage.getItem("wm_susp") || 0) < 60000) msg.textContent = tt("Ce compte est suspendu."); } catch {}   // le drapeau reste quelques secondes : la page peut se recharger juste après
     id.placeholder = id.ariaLabel = tt(admin ? "E-mail admin" : "Pseudo"); id.required = true; id.autocomplete = "username";
     pw.type = "password"; pw.placeholder = pw.ariaLabel = tt("Mot de passe"); pw.required = true; pw.minLength = 6; pw.autocomplete = "current-password";
     const b1 = h("button", "", tt("Se connecter")); b1.type = "submit";
@@ -459,19 +470,36 @@ h1{font-size:1.6rem}
     const nav = h("nav"); nav.setAttribute("aria-label", tt("Navigation principale"));
     const here = location.pathname.split("/").pop() || "index.html";
     let marketLink = null;
-    [["index.html", "Booster"], ["collection.html", "Collection"], ["marche.html", "Marché"], ["quetes.html", "Quêtes"], ["creer.html", "Proposer une carte"], ["https://lucasjgou.github.io/CSguessr/", "CSguessr"]]
+    // Navigation principale : seulement les pages de jeu. Le reste (pseudo, titre, proposer une carte, langue, crédits, quitter) est dans le menu du compte.
+    [["index.html", "Booster"], ["collection.html", "Collection"], ["marche.html", "Marché"], ["quetes.html", "Quêtes"], ["https://lucasjgou.github.io/CSguessr/", "CSguessr"]]
       .forEach(([u, t]) => { const a = h("a", t === "CSguessr" ? "play" : "", tt(t)); a.href = u; if (u === here) a.setAttribute("aria-current", "page"); if (u === "marche.html") marketLink = a; nav.append(a); });
-    const cb = h("button", "linkbtn", tt("Crédits")); cb.type = "button"; cb.onclick = openCredits; nav.append(cb);
     el.append(nav);
     const p = await me().catch(() => null);
     if (p && marketLink) marketAlerts(marketLink, here === "marche.html");
     const who = h("div", "who");
-    who.append(window.langSwitch());
-    who.append(h("span", "pill", p ? tt("{p} · {n} jetons", { p: p.pseudo, n: p.tokens }) : tt("Non connecté")));
-    if (S && p) { const c = h("button", "ghost", tt("Changer de pseudo")); c.type = "button"; c.onclick = () => pseudoDialog(p.pseudo, () => location.reload()); who.append(c); if (location.hash === "#pseudo") { history.replaceState(null, "", location.pathname); setTimeout(c.onclick, 0); } }
-    if (S && p) { const tb = h("button", "ghost", tt("Mon titre")); tb.type = "button"; tb.onclick = titleDialog; who.append(tb); }
-    if (S) { const b = h("button", "ghost", tt("Quitter")); b.type = "button"; b.onclick = () => { save(null); location.reload(); }; who.append(b); }
-    el.append(who);
+    if (!(S && p)) {   // visiteur : langue + état de connexion
+      who.append(window.langSwitch(), h("span", "pill", tt("Non connecté")));
+      if (S) { const b = h("button", "ghost", tt("Quitter")); b.type = "button"; b.onclick = () => { save(null); location.reload(); }; who.append(b); }
+      el.append(who); return p;
+    }
+    // Joueur connecté : un seul bouton « pseudo · jetons » qui ouvre le menu du compte
+    const wrap = h("div", "acct"), trig = h("button", "pill acct-btn"), menu = h("div", "acct-menu");
+    trig.type = "button"; trig.setAttribute("aria-haspopup", "menu"); trig.setAttribute("aria-expanded", "false");
+    trig.append(h("span", "", tt("{p} · {n} jetons", { p: p.pseudo, n: p.tokens })), h("span", "caret", "▾"));
+    menu.setAttribute("role", "menu"); menu.hidden = true;
+    const close = () => { menu.hidden = true; trig.setAttribute("aria-expanded", "false"); };
+    const item = (label, fn) => { const b = h("button", "", tt(label)); b.type = "button"; b.setAttribute("role", "menuitem"); b.onclick = () => { close(); fn(); }; menu.append(b); return b; };
+    const pseudoBtn = item("Changer de pseudo", () => pseudoDialog(p.pseudo, () => location.reload()));
+    item("Mon titre", titleDialog);
+    item("Proposer une carte", () => { location.href = "creer.html"; });
+    const lang = h("div", "acct-lang"); lang.append(h("span", "", tt("Langue")), window.langSwitch()); menu.append(lang);
+    item("Crédits", openCredits);
+    const out = item("Quitter", () => { save(null); location.reload(); }); out.classList.add("danger");
+    trig.onclick = (e) => { e.stopPropagation(); const open = menu.hidden; menu.hidden = !open; trig.setAttribute("aria-expanded", String(open)); if (open) menu.querySelector("button").focus(); };
+    document.addEventListener("click", (e) => { if (!wrap.contains(e.target)) close(); });
+    wrap.addEventListener("keydown", (e) => { if (e.key === "Escape") { close(); trig.focus(); } });
+    wrap.append(trig, menu); who.append(wrap); el.append(who);
+    if (location.hash === "#pseudo") { history.replaceState(null, "", location.pathname); setTimeout(() => pseudoBtn.click(), 0); }
     return p;
   }
 
