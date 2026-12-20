@@ -148,7 +148,12 @@ function showCard() {
 function showRecap() {
   const box = $("recap"), grid = h("div", "grid");
   hand.slice().reverse().forEach((c) => grid.append(WM.cardEl(c)));
-  box.textContent = ""; box.append(h("h2", "", opened > 1 ? t("Tes {n} boosters", { n: opened }) : t("Ton booster")), grid); box.hidden = false;
+  // Bilan : cartes nouvelles, doublons, meilleure rareté obtenue
+  const fresh = new Set(hand.filter((c) => !before[c.id]).map((c) => c.id)).size, best = hand[hand.length - 1];
+  const sum = h("p", "recap-sum");
+  sum.append(t("Nouvelles : {n}", { n: fresh }) + " · " + t("Doublons : {n}", { n: hand.length - fresh }) + " · " + t("Meilleure carte : ") );
+  const rb = h("strong", "", WM.RAR[best.rarity][0]); rb.style.color = WM.RAR[best.rarity][1]; sum.append(rb);
+  box.textContent = ""; box.append(h("h2", "", opened > 1 ? t("Tes {n} boosters", { n: opened }) : t("Ton booster")), sum, grid); box.hidden = false;
 }
 
 // Ouvre `count` boosters d'affilée (1 ou 10). Les cartes sont toutes réunies, triées de la moins rare à la plus rare :

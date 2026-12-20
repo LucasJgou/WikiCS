@@ -35,6 +35,8 @@ h1{font-size:1.9rem;font-weight:800;margin:.8rem 0 .25rem}
 .top nav a.play:hover{background:linear-gradient(135deg,#3fc88a,#23a06b);transform:translateY(-1px)}
 .top nav a.play:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
 .top nav a.play::before{content:"📍";margin-right:.4rem}
+.top nav .alert-dot[hidden]{display:none}
+.top nav .alert-dot{display:inline-flex;align-items:center;justify-content:center;min-width:1.25rem;height:1.25rem;margin-left:.4rem;padding:0 .3rem;border-radius:999px;background:#e5484d;color:#fff;font-size:.75rem;font-weight:800}
 .top nav a.play::after{content:"→";margin-left:.4rem}
 .top .who{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 .top .who button{min-height:44px;padding:.5rem 1rem}
@@ -130,7 +132,7 @@ h1{font-size:1.6rem}
   async function auth(path, body) {
     const r = await fetch(root + "/auth/v1/" + path, { method: "POST", headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json();
-    if (!r.ok) throw new Error(j.error_description || j.msg || j.message || "HTTP " + r.status);
+    if (!r.ok) throw new Error(/banned/i.test(JSON.stringify(j)) ? tt("Ce compte est suspendu.") : (j.error_description || j.msg || j.message || "HTTP " + r.status));
     return j;
   }
   const PSEUDO_WHY = { format: "Pseudo : 3 à 16 lettres, chiffres ou _.", interdit: "Ce pseudo n’est pas autorisé.", pris: "Ce pseudo est déjà pris." };
@@ -156,7 +158,14 @@ h1{font-size:1.6rem}
   }
   async function json(path, o) {
     const r = await api(path, o);
-    if (!r.ok) { let t = ""; try { t = (await r.text()).slice(0, 160); } catch {} throw new Error("HTTP " + r.status + " " + t); }
+    if (!r.ok) {
+      let t = ""; try { t = (await r.text()).slice(0, 160); } catch {}
+      if (S && /compte suspendu/.test(t)) {   // le compte a été banni pendant la session : déconnexion, et message sur l'écran de connexion
+        try { sessionStorage.setItem("wm_susp", "1"); } catch {}
+        save(null); location.reload();
+      }
+      throw new Error("HTTP " + r.status + " " + t);
+    }
     return r.status === 204 ? null : r.json();
   }
 
@@ -172,6 +181,7 @@ h1{font-size:1.6rem}
 
   function authBox(done, admin) {
     const f = h("form", "box"), id = h("input"), pw = h("input"), msg = h("p", "msg");
+    try { if (sessionStorage.getItem("wm_susp")) { sessionStorage.removeItem("wm_susp"); msg.textContent = tt("Ce compte est suspendu."); } } catch {}
     id.placeholder = id.ariaLabel = tt(admin ? "E-mail admin" : "Pseudo"); id.required = true; id.autocomplete = "username";
     pw.type = "password"; pw.placeholder = pw.ariaLabel = tt("Mot de passe"); pw.required = true; pw.minLength = 6; pw.autocomplete = "current-password";
     const b1 = h("button", "", tt("Se connecter")); b1.type = "submit";
@@ -285,6 +295,58 @@ h1{font-size:1.6rem}
     }
   }
 
+  // ---------- Titre affiché à côté du pseudo (gagné avec les défis Hardcore de CSguessr) ----------
+  const HC_TITLES = [["d1", "Forçat du Brasier"], ["d3", "Oracle Sans Zoom"], ["d4", "Œil du Chaos"], ["d5", "Rétine d’Éclair"], ["d6", "Veilleur du Sablier"], ["d7", "Voyant du Brouillard"]];
+  const COSMIC_TITLE = "Obédient Créateur de la Matière Cosmique et de CSguessr";
+  function titleDialog() {
+    const dlg = h("dialog", "credits"); dlg.setAttribute("aria-labelledby", "td-title");
+    const f = h("div", "body"), t = h("h2", "", tt("Mon titre")), sel = h("select"), msg = h("p", "msg"), no = h("button", "ghost", tt("Fermer"));
+    t.id = "td-title"; sel.ariaLabel = tt("Mon titre"); no.type = "button"; no.onclick = () => dlg.close();
+    f.append(t, h("p", "", tt("Le titre s’affiche à côté de ton pseudo dans les classements de CSguessr. Tu en gagnes un en réussissant un défi Hardcore.")), sel, msg, no);
+    dlg.append(f); dlg.addEventListener("close", () => dlg.remove());
+    document.body.append(dlg); dlg.showModal();
+    const rpc = (name, body) => json("/rest/v1/rpc/" + name, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+    (async () => {
+      let won = [], eq = null;
+      try { won = (await rpc("my_hardcore")) || []; eq = await rpc("my_title"); } catch { msg.textContent = tt("Impossible de charger tes titres pour le moment."); return; }
+      if (!won.length) { sel.hidden = true; msg.textContent = tt("Tu n’as encore aucun titre : réussis un défi Hardcore sur CSguessr."); return; }
+      const opts = [["auto", tt("Automatique (le plus rare)")], ["none", tt("Aucun titre")]];
+      HC_TITLES.filter(([id]) => won.includes(id)).forEach(([id, n]) => opts.push([id, tt(n)]));
+      if (HC_TITLES.every(([id]) => won.includes(id))) opts.push(["cosmic", tt(COSMIC_TITLE)]);
+      opts.forEach(([v, l]) => { const o = h("option", "", l); o.value = v; sel.append(o); });
+      sel.value = eq === null ? "auto" : eq; if (sel.value !== (eq === null ? "auto" : eq)) sel.value = "auto";
+      sel.onchange = async () => {
+        msg.textContent = "…";
+        try { await rpc("equip_title", { p_title: sel.value === "auto" ? null : sel.value }); msg.textContent = tt("C’est enregistré."); }
+        catch (e) { msg.textContent = tt("Refusé :") + " " + ((/"message":"([^"]+)/.exec(e.message) || [])[1] || e.message); }
+      };
+    })();
+  }
+
+  // ---------- Pastille d'alertes sur « Marché » : surenchère, enchère gagnée, carte vendue ----------
+  // my_market_alerts() liste les événements ; on retient dans ce navigateur ceux que le joueur a déjà vus (en ouvrant le marché).
+  const SEEN_KEY = "wm_alerts_seen";
+  async function marketAlerts(link, onMarket) {
+    const badge = h("span", "alert-dot"); badge.hidden = true; link.append(badge);
+    const read = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || []; } catch { return []; } };
+    const refresh = async () => {
+      let a; try { a = await json("/rest/v1/rpc/my_market_alerts", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); } catch { return; }
+      if (!a) return;
+      const ev = [];
+      (a.outbid || []).forEach((x) => ev.push(["outbid:" + x.id + ":" + x.bid, tt("Tu as été surenchéri"), x]));
+      (a.won || []).forEach((x) => ev.push(["won:" + x.id, tt("Enchère gagnée"), x]));
+      (a.sold || []).forEach((x) => ev.push(["sold:" + x.id, tt("Carte vendue"), x]));
+      const keys = ev.map((e) => e[0]);
+      if (onMarket) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(keys)); } catch {} badge.hidden = true; return; }
+      const seen = read(), fresh = ev.filter((e) => !seen.includes(e[0]));
+      badge.hidden = !fresh.length; badge.textContent = fresh.length;
+      const names = [...new Set(fresh.map((e) => e[1]))];
+      link.title = names.join(" · "); link.setAttribute("aria-label", tt("Marché") + (names.length ? " : " + names.join(", ") : ""));
+    };
+    refresh();
+    if (!onMarket) setInterval(() => { if (!document.hidden) refresh(); }, 60000);
+  }
+
   // ---------- Infos du projet, pied de page et fenêtre « Crédits » ----------
   // Pour modifier un texte, un rôle ou un lien : change la ligne correspondante ci-dessous.
   const INFO = { name: "WikiCS", version: "v1.24", year: 2026 };
@@ -396,15 +458,18 @@ h1{font-size:1.6rem}
     el.className = "top"; el.textContent = "";
     const nav = h("nav"); nav.setAttribute("aria-label", tt("Navigation principale"));
     const here = location.pathname.split("/").pop() || "index.html";
+    let marketLink = null;
     [["index.html", "Booster"], ["collection.html", "Collection"], ["marche.html", "Marché"], ["quetes.html", "Quêtes"], ["creer.html", "Proposer une carte"], ["https://lucasjgou.github.io/CSguessr/", "CSguessr"]]
-      .forEach(([u, t]) => { const a = h("a", t === "CSguessr" ? "play" : "", tt(t)); a.href = u; if (u === here) a.setAttribute("aria-current", "page"); nav.append(a); });
+      .forEach(([u, t]) => { const a = h("a", t === "CSguessr" ? "play" : "", tt(t)); a.href = u; if (u === here) a.setAttribute("aria-current", "page"); if (u === "marche.html") marketLink = a; nav.append(a); });
     const cb = h("button", "linkbtn", tt("Crédits")); cb.type = "button"; cb.onclick = openCredits; nav.append(cb);
     el.append(nav);
     const p = await me().catch(() => null);
+    if (p && marketLink) marketAlerts(marketLink, here === "marche.html");
     const who = h("div", "who");
     who.append(window.langSwitch());
     who.append(h("span", "pill", p ? tt("{p} · {n} jetons", { p: p.pseudo, n: p.tokens }) : tt("Non connecté")));
     if (S && p) { const c = h("button", "ghost", tt("Changer de pseudo")); c.type = "button"; c.onclick = () => pseudoDialog(p.pseudo, () => location.reload()); who.append(c); if (location.hash === "#pseudo") { history.replaceState(null, "", location.pathname); setTimeout(c.onclick, 0); } }
+    if (S && p) { const tb = h("button", "ghost", tt("Mon titre")); tb.type = "button"; tb.onclick = titleDialog; who.append(tb); }
     if (S) { const b = h("button", "ghost", tt("Quitter")); b.type = "button"; b.onclick = () => { save(null); location.reload(); }; who.append(b); }
     el.append(who);
     return p;
