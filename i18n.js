@@ -25,6 +25,14 @@
       "3 to 16 letters, digits or _. Your username is unique and is also your login: you can change it once every 30 days.",
 
     // ----- Crédits -----
+    "Ce compte est suspendu.": "This account is suspended.",
+    "Mon titre": "My title", "Le titre s’affiche à côté de ton pseudo dans les classements de CSguessr. Tu en gagnes un en réussissant un défi Hardcore.": "Your title is shown next to your username in the CSguessr rankings. You earn one by completing a Hardcore challenge.",
+    "Impossible de charger tes titres pour le moment.": "Couldn’t load your titles right now.", "Tu n’as encore aucun titre : réussis un défi Hardcore sur CSguessr.": "You have no title yet: complete a Hardcore challenge on CSguessr.",
+    "Automatique (le plus rare)": "Automatic (the rarest)", "Aucun titre": "No title", "C’est enregistré.": "Saved.", "Refusé :": "Refused:",
+    "Forçat du Brasier": "Brazier Convict", "Oracle Sans Zoom": "Zoomless Oracle", "Œil du Chaos": "Eye of Chaos", "Rétine d’Éclair": "Lightning Retina", "Veilleur du Sablier": "Hourglass Watcher", "Voyant du Brouillard": "Seer of the Fog",
+    "Obédient Créateur de la Matière Cosmique et de CSguessr": "Obedient Creator of Cosmic Matter and of CSguessr",
+    "Nouvelles : {n}": "New: {n}", "Doublons : {n}": "Duplicates: {n}", "Meilleure carte : ": "Best card: ",
+    "Tu as été surenchéri": "You've been outbid", "Enchère gagnée": "Auction won", "Carte vendue": "Card sold",
     "Cofondateur": "Co-founder", "Contributeur": "Contributor",
     "Écriture du code du jeu": "Wrote the game code", "Graphismes et visuels": "Graphics and visuals",
     "Comptes, base de données et stockage des images": "Accounts, database and image storage", "Hébergement du site": "Website hosting",
