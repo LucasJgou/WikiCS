@@ -16,18 +16,33 @@
   /* Chaque carte + ses boutons forment un bloc : la carte (height:100% dans wm.js) ne doit plus déborder sur les boutons */
   #list > div{display:flex;flex-direction:column}
   #list .wc{height:auto;flex:1 1 auto}
+  [hidden]{display:none!important}
+  /* Barre d'outils collée en haut avec compteurs */
+  .toolbar{position:sticky;top:0;z-index:50;margin:0 -1rem 1rem;padding:.6rem 1rem;background:rgba(16,37,45,.9);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.1);align-items:center}
+  .toolbar button{border-radius:999px}
+  .toolbar .n{display:inline-block;min-width:1.4em;margin-left:.4rem;padding:0 .45em;border-radius:999px;background:rgba(0,0,0,.25);font-size:.8rem;line-height:1.5}
+  .toolbar .n.alert{background:#d2493f;color:#fff}
+  .toolbar #q{flex:1 1 180px}
+  #list{grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:1.2rem}
+  #list > div{background:rgba(255,255,255,.05);border-radius:18px;padding:.5rem}
+  #list .acts{padding:.2rem .3rem .4rem}
+  #list .acts button.bad{background:transparent;box-shadow:inset 0 0 0 2px #d2493f;color:#ff9a92}
+  #list .acts button.bad:hover{background:#d2493f;color:#fff}
+  #list .acts button{min-height:46px;flex:1 1 calc(50% - .5rem)}
+  #list .acts button.ghost{flex-basis:100%}
+  @media (max-width:560px){.toolbar{position:static}#list{grid-template-columns:repeat(2,1fr);gap:.7rem}}
 </style>
 </head>
 <body>
 <main>
-  <a href="index.html">Retour au jeu</a>
+  <a href="index.html">← Retour au jeu</a>
   <h1>Modération des cartes</h1>
   <p class="msg" id="msg" role="status" aria-live="polite"></p>
   <div id="auth"></div>
   <section id="panel" hidden>
-    <div class="acts" style="margin:0 0 1rem">
-      <button id="tabP" type="button">En attente</button>
-      <button id="tabA" class="ghost" type="button">Validées</button>
+    <div class="acts toolbar">
+      <button id="tabP" type="button">En attente<span class="n alert" id="nP" hidden></span></button>
+      <button id="tabA" class="ghost" type="button">Validées<span class="n" id="nA" hidden></span></button>
       <input id="q" type="search" placeholder="Rechercher une carte…" aria-label="Rechercher une carte" style="max-width:240px">
       <button id="out" class="ghost" type="button">Se déconnecter</button>
     </div>
@@ -55,6 +70,21 @@ let offset = 0, total = null;
 let gen = 0;   // ignore les réponses d'une recherche déjà remplacée par une autre
 
 // reset = true : repart du début ; false : ajoute la page suivante
+// Compteurs des deux onglets (nombre de cartes en attente / validées)
+const counts = { pending: null, approved: null };
+function drawCounts() {
+  [["P", "pending"], ["A", "approved"]].forEach(([k, v]) => { const n = counts[v]; $("n" + k).hidden = n === null || (v === "pending" && n === 0); $("n" + k).textContent = n; });
+}
+async function loadCounts() {
+  for (const v of ["pending", "approved"]) {
+    try {
+      const r = await WM.api("/rest/v1/cards?select=id&approved=eq." + (v === "approved") + "&limit=1", { headers: { Prefer: "count=exact" } });
+      const n = parseInt((r.headers.get("Content-Range") || "").split("/")[1], 10);
+      if (r.ok && !isNaN(n)) counts[v] = n;
+    } catch {}
+  }
+  drawCounts();
+}
 async function load(reset = true) {
   const my = ++gen;
   if (reset) { $("list").textContent = ""; offset = 0; total = null; $("more").hidden = true; $("msg").style.color = ""; $("msg").textContent = "Chargement…"; }
@@ -80,6 +110,7 @@ $("more").onclick = () => load(false);
 // Une carte quitte la liste (validée, refusée ou supprimée) : on garde la position et on met les compteurs à jour
 function gone(w) {
   w.remove(); offset = Math.max(0, offset - 1); if (total !== null) total = Math.max(0, total - 1);
+  loadCounts();
   const shown = $("list").children.length;
   $("msg").style.color = "";
   $("msg").textContent = shown ? shown + (total !== null ? " / " + total : "") + (view === "approved" ? " carte(s) validée(s)" : " carte(s) en attente") : "Aucune carte trouvée.";
@@ -140,7 +171,7 @@ function init() {
   $("auth").textContent = "";
   const logged = !!WM.user();
   $("panel").hidden = !logged;
-  if (logged) { $("out").textContent = "Se déconnecter (" + WM.user().email + ")"; load(); } else $("auth").append(WM.authBox(init, true));
+  if (logged) { $("out").textContent = "Se déconnecter (" + WM.user().email + ")"; load(); loadCounts(); } else $("auth").append(WM.authBox(init, true));
 }
 init();
 </script>
