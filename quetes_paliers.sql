@@ -46,7 +46,7 @@ update public.quests set title = v.title, description = v.descr from (values
  ('streak7','Assidu','Jouer plusieurs jours de suite'),
  ('series','Série de feu','Enchaîner des parties (solo ou compétitif) à plus de 23 000 points'),
  ('lynx','Œil de lynx','Faire plus de 24 000 points sur des parties solo ou compétitives'),
- ('champion','Champion','Finir 1er du classement compétitif de plusieurs semaines'),
+ ('champion','Champion','Finir 1er du classement compétitif d’une semaine'),
  ('allrar','Collectionneur','Posséder une carte de chaque rareté, de Commune à Légendaire'),
  ('full_commune','Communes','Posséder des cartes Communes différentes'),
  ('full_peu_commune','Peu communes','Posséder des cartes Peu communes différentes'),
